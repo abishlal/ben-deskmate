@@ -305,6 +305,9 @@ async def set_preference(args: dict[str, Any]) -> dict[str, Any]:
     if args["key"] == "stay_on_screen":
         from . import hub
         await hub.sync_stay()
+    elif prefs.is_animation_setting(args["key"]):
+        from . import hub
+        await hub.sync_animations()
     return _ok(f"{args['key']} is now {stored}.")
 
 

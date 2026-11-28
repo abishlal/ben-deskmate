@@ -66,6 +66,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const GROUPS = [
   ['Silent mode', ['silent_mode', 'office_days']],
   ['On screen', ['stay_on_screen']],
+  ['Animations', ['anim_rope_enabled', 'anim_ball_enabled', 'anim_read_enabled', 'anim_exercise_enabled', 'anim_plane_enabled',
+    'anim_doze_enabled', 'anim_abseil_enabled', 'anim_climbout_enabled', 'anim_catch_enabled', 'anim_callrope_enabled']],
+  ['Christmas', ['christmas_theme', 'anim_outfit_enabled', 'anim_snowman_enabled', 'anim_snowball_enabled', 'anim_cocoa_enabled',
+    'anim_sled_enabled', 'anim_skate_enabled', 'anim_sleigh_enabled', 'anim_snowexit_enabled',
+    'anim_snowland_enabled']],
   ['You and your day', ['user_name', 'work_start', 'work_end']],
   ['Quiet hours', ['quiet_start', 'quiet_end']],
   ['Briefing and wrap-up', ['briefing_enabled', 'briefing_time', 'wrapup_enabled', 'wrapup_time']],
@@ -83,11 +88,39 @@ const LABELS = {
   meeting_followup_enabled: 'Offer to take notes after meetings', meeting_quiet_enabled: 'Stay silent during calendar meetings',
   break_every_minutes: 'Stretch break every (minutes)', water_every_minutes: 'Water reminder every (minutes)',
   stale_task_days: 'A task is stale after (days)', writing_style: 'Your writing style',
+  anim_rope_enabled: 'Rope climbing', anim_ball_enabled: 'Beach ball', anim_read_enabled: 'Reading a book',
+  anim_exercise_enabled: 'Jumping jacks and dance', anim_plane_enabled: 'Paper plane', anim_doze_enabled: 'Dozing at night',
+  anim_abseil_enabled: 'Abseil entrance', anim_climbout_enabled: 'Climb-out exit', anim_catch_enabled: 'Rope catch',
+  anim_callrope_enabled: 'Rope when called',
+  christmas_theme: 'Christmas theme', anim_outfit_enabled: 'Christmas outfit', anim_snowman_enabled: 'Building a snowman',
+  anim_snowball_enabled: 'Snowball fight', anim_cocoa_enabled: 'Hot cocoa', anim_sled_enabled: 'Sledding',
+  anim_skate_enabled: 'Ice skating', anim_sleigh_enabled: 'Sleigh entrance',
+  anim_snowexit_enabled: 'Snow dive and sled exits', anim_snowland_enabled: 'Powder snow landing',
 };
 const HINTS = {
   silent_mode: 'Shows every message in the speech bubble instead of speaking it. Office days: silent during work hours on the days below.',
   stay_on_screen: 'On: he stays on the screen all the time. Off: he comes up only when you call him or have something to tell you, and hides again when done.',
+  anim_rope_enabled: 'With Stay on screen on: a rope drops from the top of the screen, he climbs up, waves and slides down.',
+  anim_ball_enabled: 'With Stay on screen on, daytime: he kicks a beach ball along the taskbar and runs after it. With the Christmas theme it is a snowball that grows as it rolls through the snow.',
+  anim_read_enabled: 'With Stay on screen on: he sits on the taskbar with a book.',
+  anim_exercise_enabled: 'With Stay on screen on, daytime: a few jumping jacks, or a dance with music notes.',
+  anim_plane_enabled: 'With Stay on screen on: he folds a paper plane, throws it and watches it glide.',
+  anim_doze_enabled: 'With Stay on screen on, 8 pm to 6 am: he nods off with "z z z".',
+  anim_abseil_enabled: 'Now and then he abseils down a rope to the taskbar when he comes up for a message. Off: he rises from behind the taskbar.',
+  anim_climbout_enabled: 'Now and then he leaves by climbing a rope out of the top of the screen.',
+  anim_callrope_enabled: 'Now and then when you call him, he comes down a rope from the top of the screen, hangs there asking "What?", then jumps down to listen. Off: he always rises from behind the taskbar.',
+  anim_catch_enabled: 'Grab him off a rope and let go of him next to it: he catches it and slides down. Off: he just drops.',
   office_days: 'Used when silent mode is set to office days, between the work hours under "You and your day".',
+  christmas_theme: 'Auto: from 1 to 31 December. On: all year. Off: never. The switches below pick which parts he does.',
+  anim_outfit_enabled: 'A soft felt Santa hat whose tip flops about, a chunky knitted scarf that flaps when you carry him, and knitted mittens.',
+  anim_snowman_enabled: 'With Stay on screen on: snow settles in the bottom-left corner; he rolls balls through it that grow as they pick up snow, stacks a snowman and admires it. It melts away after a while.',
+  anim_snowball_enabled: 'With Stay on screen on, daytime: he throws snowballs off the edge of the screen and gets one back in the face.',
+  anim_cocoa_enabled: 'With Stay on screen on: he sits on the taskbar with a steaming mug of hot cocoa.',
+  anim_sled_enabled: 'With Stay on screen on, daytime: he sleds along a strip of snow, flies off a drift and tumbles off in a spray of powder.',
+  anim_skate_enabled: 'With Stay on screen on, daytime: he skates on a strip of ice, spins, and slips onto his bottom.',
+  anim_sleigh_enabled: 'The morning briefing and meeting follow-ups: a sleigh flies over and he parachutes down. Off: the red umbrella.',
+  anim_snowexit_enabled: 'Now and then he leaves by diving head first into the snow below the screen, or rides off the screen on a sled.',
+  anim_snowland_enabled: 'Throw him hard and he lands in a puff of powder snow before getting his bearings. Off: just the dizzy landing.',
 };
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
 let data = null;
@@ -96,6 +129,10 @@ function control(key, value) {
   if (key === 'silent_mode') {
     return `<div class="seg" role="radiogroup" aria-label="Silent mode">${[['off', 'Off'], ['on', 'On'], ['office_days', 'Office days']]
       .map(([v, t]) => `<label><input type="radio" name="silent_mode" value="${v}" ${value === v ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
+  }
+  if (key === 'christmas_theme') {
+    return `<div class="seg" role="radiogroup" aria-label="Christmas theme">${[['auto', 'Auto (December)'], ['on', 'On'], ['off', 'Off']]
+      .map(([v, t]) => `<label><input type="radio" name="christmas_theme" value="${v}" ${value === v ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
   }
   if (key === 'office_days') {
     const on = value.split(',');
@@ -122,6 +159,7 @@ function field(key) {
 function read(key) {
   const box = document.querySelector(`.field[data-key="${key}"]`);
   if (key === 'silent_mode') return box.querySelector('input:checked')?.value || 'off';
+  if (key === 'christmas_theme') return box.querySelector('input:checked')?.value || 'auto';
   if (key === 'office_days') return [...box.querySelectorAll('input:checked')].map((i) => i.value).join(',');
   const input = $('f-' + key);
   return input.type === 'checkbox' ? (input.checked ? 'on' : 'off') : input.value;
@@ -144,6 +182,8 @@ function render() {
     ${i === 0 ? `<div id="silent-now"></div><p class="ways">Also: <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd>, the tray menu, or say
       "silent mode on" / "silent mode off". On an office day those switch it for that day only.</p>` : ''}
     ${name === 'On screen' ? `<p class="ways">Also: the tray menu, or say "stay on screen" / "turn off stay on screen".</p>` : ''}
+    ${name === 'Animations' ? `<p class="ways">He changes at once. Walking, sitting, coding and yawning always stay.</p>` : ''}
+    ${name === 'Christmas' ? `<p class="ways">Only while the Christmas theme is showing. He changes at once.</p>` : ''}
     ${keys.filter((k) => k in data.values).map(field).join('')}</section>`).join('');
   showSilent();
   document.querySelectorAll('.field').forEach((box) => {

@@ -34,6 +34,29 @@ body.browser #stage { bottom: 40px; }
   background: repeating-linear-gradient(160deg, #b98a4e 0 4px, #8a6033 4px 7px); box-shadow: 1px 0 1px rgba(0,0,0,.25);
 }
 #rope[hidden] { display: none; }
+/* the beach ball he kicks about, and his paper plane */
+#ball {
+  position: absolute; left: 0; bottom: 1px; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 45%),
+              conic-gradient(#e0574c 0 25%, #fffdf8 0 50%, #3fa7ff 0 75%, #ffcf3f 0);
+  box-shadow: inset -2px -3px 4px rgba(0,0,0,.18), 0 2px 2px rgba(0,0,0,.2);
+}
+#ball[hidden], #plane[hidden] { display: none; }
+#plane { position: absolute; left: 0; bottom: 0; pointer-events: none; overflow: visible; transform-origin: 21px 12px; }
+#plane .wing { fill: #fffdf8; stroke: #8a8f99; stroke-width: .8; stroke-linejoin: round; }
+#plane .fold { fill: #dfe3ea; stroke: #8a8f99; stroke-width: .8; stroke-linejoin: round; }
+/* "z z z" while he dozes, notes while he dances */
+#fx { position: absolute; left: 74px; top: -4px; width: 40px; height: 40px; display: none; pointer-events: none; }
+#pet.fx #fx { display: block; }
+#fx span { position: absolute; left: 0; bottom: 0; font: 600 15px/1 "Segoe UI", system-ui, sans-serif; color: #5b6b8c;
+  text-shadow: 0 0 2px #fff; opacity: 0; animation: drift 2.4s ease-out infinite; }
+#fx span:nth-child(2) { animation-delay: .8s; font-size: 12px; }
+#fx span:nth-child(3) { animation-delay: 1.6s; font-size: 18px; }
+@keyframes drift {
+  0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; }
+  100% { transform: translate(18px, -34px); opacity: 0; }
+}
+
 /* the umbrella he floats down under; his raised hand holds the handle */
 #umbrella { position: absolute; left: 26px; top: -79px; display: none; pointer-events: none; overflow: visible; transform-origin: 60px 125px; }
 #umbrella .canopy { fill: #e0574c; stroke: #a8392f; stroke-width: 1.5; stroke-linejoin: round; }
@@ -44,6 +67,40 @@ body.browser #stage { bottom: 40px; }
 @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 /* while floating down or still past the screen edge, the bubble waits */
 #pet.floating #bubble, #pet.off-edge #bubble { visibility: hidden; }
+
+/* --- Christmas (pet.js) --- */
+#snowback, #snowfront { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; }
+.xmas { position: absolute; left: 0; bottom: 0; pointer-events: none; overflow: visible; transition: opacity .45s; }
+.xmas[hidden] { display: none; }
+.xmas.gone { opacity: 0; }
+#ice {
+  bottom: -1px; height: 11px; border-radius: 6px; border: 1px solid #5f9ec6;
+  background: linear-gradient(#f2fbff, #b4def5 45%, #78b4da);
+  box-shadow: inset 0 1px 0 #fff, 0 0 8px rgba(120,180,218,.7);
+}
+#ice::after { content: ""; position: absolute; left: 12%; top: 2px; width: 30%; height: 2px; border-radius: 2px; background: rgba(255,255,255,.85); }
+#sled { transform-origin: 55px 36px; }
+#sled .deck { fill: #c8242b; } #sled .deck-top { fill: #ec6a6e; }
+#sled .runner { fill: none; stroke: #c3c7ce; stroke-width: 3.5; stroke-linecap: round; }
+#sled .strut { stroke: #7a4a26; stroke-width: 3; }
+#sled .sled-rope { fill: none; stroke: #e8d9b5; stroke-width: 1.6; }
+@keyframes canter { from { translate: 0 0; } to { translate: 0 -4px; } }
+#sleigh .body { fill: #c8242b; stroke: #8e1d22; stroke-width: 1.2; }
+#sleigh .runner { fill: none; stroke: #f2c230; stroke-width: 3; stroke-linecap: round; }
+#sleigh .strut { stroke: #f2c230; stroke-width: 2.5; }
+#sleigh .sack { fill: #7a4a26; } #sleigh .gift { fill: #2f8f45; } #sleigh .ribbon { stroke: #f2c230; stroke-width: 2; }
+#sleigh .harness { fill: none; stroke: #6b4426; stroke-width: 1.4; }
+#sleigh .mini ellipse, #sleigh .mini path:not(.antler) { fill: #9a6232; stroke: #9a6232; stroke-width: 3; stroke-linecap: round; }
+#sleigh .mini .antler { fill: none; stroke: #d6b98c; stroke-width: 2; stroke-linecap: round; }
+#sleigh .mini:nth-of-type(1) { animation: canter .25s ease-in-out infinite alternate; }
+#sleigh .mini:nth-of-type(2) { animation: canter .25s ease-in-out infinite alternate-reverse; }
+/* the parachute: shown while he drops from the sleigh */
+#chute { position: absolute; left: -10px; top: -60px; display: none; pointer-events: none; overflow: visible; transform-origin: 70px 106px; }
+#chute .panel.a { fill: #c8242b; } #chute .panel.b { fill: #fbf7ee; }
+#chute .panel { stroke: #8e1d22; stroke-width: 1; stroke-linejoin: round; }
+#chute .lines { fill: none; stroke: #6b6f78; stroke-width: 1; }
+#pet.chute #chute { display: block; animation: sway 2.2s ease-in-out infinite; }
+#pet.chute #bubble { visibility: hidden; }
 
 /* --- drag and throw --- */
 body.lifted #stage { top: 0; height: auto; }

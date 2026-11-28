@@ -136,6 +136,8 @@ async def save_settings(request: Request) -> dict:
                 prefs.put(key, str(value))
                 if key == "stay_on_screen":
                     await hub.sync_stay()
+                elif prefs.is_animation_setting(key):
+                    await hub.sync_animations()
             except ValueError as e:
                 errors[key] = str(e)
     await hub.sync_silent()
@@ -333,7 +335,8 @@ _STAY_OFF = re.compile(
     rf"(?:disable|stop|cancel|end|exit|quit)\W+(?:the\W+)?{_STAY_PHRASE}(?:\W+mode)?|"
     rf"(?:don'?t|do\W+not|stop)\W+{_STAY_PHRASE}|"
     r"(?:only\W+)?come\W+(?:up\W+)?only\W+when\W+(?:i\W+)?call(?:ed)?(?:\W+you)?|only\W+come\W+when\W+(?:i\W+)?call(?:ed)?(?:\W+you)?|"
-    r"(?:hide|go\W+away)\W+when\W+(?:you(?:'re|\W+are)\W+)?(?:done|finished)"
+    r"(?:hide|go\W+away)\W+when\W+(?:you(?:'re|\W+are)\W+)?(?:done|finished)|"
+    r"(?:turn|go|move|get|step)\W+away\W+from\W+(?:the\W+|my\W+)?screen|(?:leave|get\W+off)\W+(?:the\W+|my\W+)?screen"
     r")(?:\W+(?:now|please))?\W*$", re.IGNORECASE)
 _STAY_ON = re.compile(
     r"^\W*(?:(?:ok(?:ay)?|please|hey|jarvis|ben)\W+)*(?:"
@@ -574,7 +577,8 @@ async def websocket(ws: WebSocket) -> None:
                         "wake_engine": await voice.wake_engine(), "meeting_quiet": scheduler.meeting_quiet_now(),
                         "silent": prefs.silent_now(),
                         # None until it was ever stored, so the pet can hand over the value it kept itself before
-                        "stay": prefs.enabled("stay_on_screen") if prefs.is_set("stay_on_screen") else None})
+                        "stay": prefs.enabled("stay_on_screen") if prefs.is_set("stay_on_screen") else None,
+                        "animations_off": prefs.animations_off(), "christmas": prefs.get("christmas_theme")})
     flush = asyncio.create_task(hub.flush_outbox())
     turn: asyncio.Task | None = None
     audio_meta: dict = {}

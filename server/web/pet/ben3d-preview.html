@@ -26,7 +26,10 @@
   const ben = createBen(document.getElementById('stage'), { orbit: true });
   const states = ['idle', 'wave', 'listen', 'think', 'talk', 'quiet', 'sleep',
     'look', 'climb', 'float', 'peek', 'walk', 'run', 'water', 'sip', 'stretch', 'watch', 'clipboard', 'happy',
-    'startle', 'sit', 'yawn', 'sleepy'];
+    'startle', 'sit', 'yawn', 'sleepy', 'doze', 'hang', 'hangwave', 'slide', 'drop', 'crouch',
+    'kick', 'read', 'jacks', 'dance', 'plane',
+    'scoop', 'push', 'pat', 'lift', 'carrot', 'tophat', 'throw', 'splat', 'shake', 'laugh', 'cocoa', 'sled', 'slip',
+    'skate', 'spin', 'dive'];
   const bar = document.getElementById('bar');
   for (const s of states) {
     const b = document.createElement('button');
@@ -35,6 +38,16 @@
     bar.appendChild(b);
   }
   bar.children[0].classList.add('on');
+  // Christmas outfit: on or off
+  let dressed = false;
+  const xmas = document.createElement('button');
+  xmas.textContent = 'Christmas outfit: off';
+  xmas.style.borderColor = '#c8242b';
+  xmas.onclick = () => {
+    dressed = !dressed; ben.setOutfit({ on: dressed });
+    xmas.textContent = `Christmas outfit: ${dressed ? 'on' : 'off'}`;
+  };
+  bar.prepend(xmas);
   window.ben = ben;
 </script>
 </body>

@@ -115,9 +115,10 @@ async def main_check() -> None:
                "keep yourself on screen", "stay visible please", "Hey Jarvis, stay on screen"],
         False: ["Turn off stay on screen.", "turn off stay on screen", "stay on screen off", "Switch stay on screen off",
                 "disable stay on screen", "don't stay on screen", "stop staying on screen", "only come when I call you",
-                "hide when you're done"],
+                "hide when you're done", "Turn away from screen.", "Hey Jarvis, turn away from the screen",
+                "go away from the screen please", "get off the screen", "leave the screen"],
         None: ["what is stay on screen", "stay silent", "turn off silent mode", "remind me to stay focused",
-               "is stay on screen on"],
+               "is stay on screen on", "why did you turn away from the screen", "turn away"],
     }
     for want, texts in stay.items():
         for text in texts:
@@ -150,6 +151,35 @@ async def main_check() -> None:
         voice.speak = real_speak
         hub.clients.clear()
     check("stay_on_screen is stored now", prefs.is_set("stay_on_screen"))
+
+    # --- the pet's animations: each one on or off, and every pet is told the ones switched off
+    check("animations all on at first", prefs.animations_off() == [])
+    check("animation names", set(prefs.ANIMATIONS) == {"rope", "ball", "read", "exercise", "plane", "doze", "abseil",
+                                                        "climbout", "catch", "callrope", "outfit", "snowman", "snowball", "cocoa",
+                                                        "sled", "skate", "sleigh", "snowexit", "snowland"})
+    # --- Christmas: all of December by default, or always, or never
+    check("christmas auto by default", prefs.get("christmas_theme") == "auto")
+    check("christmas in December", prefs.christmas_now(at("2026-12-01", "00:00")) and prefs.christmas_now(at("2026-12-31", "23:59")))
+    check("no christmas in November or January", not prefs.christmas_now(at(MON, "12:00")) and not prefs.christmas_now(at("2027-01-01", "00:00")))
+    prefs.put("christmas_theme", "ON")
+    check("christmas on: any day", prefs.christmas_now(at(MON, "12:00")))
+    prefs.put("christmas_theme", "off")
+    check("christmas off: not even in December", not prefs.christmas_now(at("2026-12-24", "12:00")))
+    try:
+        prefs.put("christmas_theme", "sometimes"); check("christmas rejects a bad value", False)
+    except ValueError:
+        check("christmas rejects a bad value", True)
+    check("christmas is an animation setting", prefs.is_animation_setting("christmas_theme") and prefs.is_animation_setting("anim_sled_enabled"))
+    prefs.put("christmas_theme", "auto")
+    prefs.put("anim_ball_enabled", "off"); prefs.put("anim_catch_enabled", "OFF")
+    check("animations switched off are listed", prefs.animations_off() == ["ball", "catch"])
+    ws = FakeWs(); hub.clients.clear(); hub.clients.add(ws)
+    await hub.sync_animations()
+    hub.clients.clear()
+    check("pets told the animations off", [m for m, _ in ws.sent if m.get("type") == "animations"]
+          == [{"type": "animations", "off": ["ball", "catch"], "christmas": "auto"}])
+    prefs.put("anim_ball_enabled", "on"); prefs.put("anim_catch_enabled", "on")
+    check("animations back on", prefs.animations_off() == [])
 
     # --- nothing is spoken while silent
     spoken: list[str] = []

@@ -80,7 +80,7 @@ The pet stays out of sight. It comes up when you call it or when it has a remind
 | Calls | While another app is using the microphone (a Teams call, a recording), it goes quiet in the same way on its own. Tray menu → Go quiet automatically during calls turns this off. The hotkey still calls it during a call. |
 | Meetings | While a meeting on your Outlook calendar is in progress (shown as busy), it also goes quiet, and holds back everything except reminders until the meeting ends. "Stop going quiet in meetings" turns this off. |
 | Status | Tray menu → Status and usage, or http://127.0.0.1:47821/status: microphone, wake word, desktop bridge and each app's last call, what is being held back, and turns and cost per day. |
-| Keep it visible | Say "Hey Jarvis, stay on screen" ("turn off stay on screen" or "only come when I call you" to switch it off), or use the Stay on screen switch on the settings page or in the tray menu. It is a saved setting, so it is kept across restarts, and all three stay in step. While on, it wanders along the taskbar; while off, it comes up only when called or when it has something to say, and hides again when done. |
+| Keep it visible | Say "Hey Jarvis, stay on screen" ("turn off stay on screen", "turn away from screen" or "only come when I call you" to switch it off), or use the Stay on screen switch on the settings page or in the tray menu. It is a saved setting, so it is kept across restarts, and all three stay in step. While on, it wanders along the taskbar; while off, it comes up only when called or when it has something to say, and hides again when done. |
 | Animations | How it comes and goes, what it holds for each reminder, and what it does on its own: see [Animations](#animations) below. |
 | Pick it up | Drag it to carry it anywhere, including onto another monitor; let go to drop it, or flick to throw it. It bounces off screen edges and lands on the taskbar of the screen it is over (dizzy after a hard landing), and stays on that screen. A plain click still calls it. |
 | Wake word off | Tray menu → Listen for the wake word. The microphone is then only used after the hotkey or a click. |
@@ -95,12 +95,13 @@ Ben is drawn in 3D in the pet window, so every move is animated rather than a fi
 
 | When | Coming up | Leaving |
 |---|---|---|
-| You call him (wake word, hotkey, click) | Rises from behind the taskbar and waves. | Waves and sinks behind the taskbar. |
-| A task about to be due, a meeting coming up | A rope drops halfway down the screen; he slides down it, swings, jumps off and lands on the taskbar with a squash. | Walks off the nearer edge of the screen, or hops down behind the taskbar. |
+| You call him (wake word, hotkey, click) | Rises from behind the taskbar and waves; about one time in three, a rope drops from the top of the screen instead and he slides down it, hangs there asking "What?", waves, then jumps down to the taskbar and listens. You can start talking while he is on the rope. | Waves and sinks behind the taskbar. |
+| A task about to be due, a meeting coming up | A rope drops halfway down the screen; he slides down it, swings, jumps off and lands on the taskbar with a squash. | Walks off the nearer edge of the screen, hops down behind the taskbar, or climbs a rope up and out of the top of the screen. |
+| Other reminders and messages | Usually rises from behind the taskbar; now and then a rope drops all the way to the taskbar and he abseils down it. | Waves and sinks behind the taskbar, or now and then climbs a rope out of the top of the screen. |
 | Morning briefing, meeting follow-up | Floats down under a red umbrella. | Waves and sinks behind the taskbar. |
 | Silent mode, a call, a meeting | Peeks in from the right edge of the screen, then walks in. No speech bubble while he is half off the screen. | Walks back off the right edge. |
 
-If you call him back while he is walking off, he turns round and comes back.
+If you call him back while he is walking off, he turns round and comes back; if he is climbing out, he lets go and drops back down.
 
 **Reminder poses**
 
@@ -120,13 +121,43 @@ He holds the pose while the message is up.
 |---|---|
 | Eyes follow the mouse | Whenever the pointer is near him. |
 | Wandering, sitting on the taskbar swinging his feet, coding on a laptop, yawning | With Stay on screen on and nothing else going on. |
-| Startle | Click him while he is sitting, napping, coding or walking: he jumps ("You scared me!"), then listens. |
+| Rope climbing | Stay on screen: a rope drops from the top of the screen, he jumps up, climbs part of the way hand over hand, hangs on with one hand and waves, then slides back down. |
+| Beach ball | Stay on screen, daytime: kicks a ball along the taskbar, runs after it, and boots it off the screen on the third kick, then waves it goodbye. |
+| Reading | Stay on screen: sits on the taskbar with a red book, turning a page now and then. |
+| Jumping jacks, a little dance | Stay on screen, daytime: a few jumping jacks, or a dance with music notes floating up. |
+| Paper plane | Stay on screen: folds a paper plane, throws it towards the side with more room and shades his eyes to watch it glide down. |
+| Dozing | Stay on screen, 8 pm to 6 am: nods off sitting on the taskbar, with "z z z" floating up. |
+| Startle | Click him while he is sitting, dozing, reading, dancing, playing, coding or walking: he jumps ("You scared me!"), then listens. |
 | Sleepy with a mug | From 8 pm to 6 am: heavier eyelids, more yawns and naps, and a steaming mug in his hand, even while talking. |
-| Held, thrown, dizzy | Pick him up, throw him or drop him from high up (see Pick it up above). |
+| Held, thrown, dizzy | Pick him up, throw him or drop him from high up (see Pick it up above). Whatever he is doing stops at once. |
+| Rope catch | Grab him off a rope (while he climbs, abseils or comes down the rope for a reminder): the rope stays for five seconds. Let go of him next to it, or throw him through it, and he grabs it ("Got it!"), then slides down. |
+
+He picks something every minute or so, at random and never the same activity twice in a row. Anything that needs him (a message, a reminder, you calling him) stops it at once; on a rope he lets go and drops down feet first, without getting dizzy.
+
+Each of these can be switched off under **Animations** on the settings page (rope climbing, beach ball, reading, jumping jacks and dance, paper plane, dozing, the abseil entrance, the climb-out exit, the rope catch and the rope when you call him). He changes at once: one that is playing when you switch it off stops. Walking, sitting, coding and yawning always stay.
+
+**Christmas**
+
+From 1 to 31 December he dresses up and plays in the snow. Nothing falls on the desktop: snow settles along the taskbar only where he plays, and melts away afterwards. The snow, snowballs, snowman and powder are drawn by `server/web/pet/snow.js`: the ground snow is a height field, so a ball rolled through it picks the snow up and grows, leaving a packed track behind.
+
+| What | When |
+|---|---|
+| Christmas outfit | All December: a soft felt Santa hat whose tip and pom-pom flop about as he moves, a chunky knitted scarf that flaps when you carry or throw him, and knitted mittens. He keeps his own jacket. His late-night mug becomes hot cocoa. |
+| Building a snowman | Stay on screen: snow settles in the bottom-left corner. He packs a small ball and rolls it through the snow into the corner; it grows as it picks up snow and becomes the base. He rolls a second ball from the far end for the middle and lifts it on, packs the head by hand, adds stones, twig arms, a carrot nose and an old felt hat, steps back and admires it ("Meet Mr. Snow!"). It stands for a couple of minutes, then melts and slumps away with the snow. One at a time. |
+| Snowball fight | Stay on screen, daytime: scoops snow, packs a snowball and throws it off the edge of the screen; one comes flying back and bursts on his face, leaving clumps stuck there until he shakes them off. Twice, then he laughs. |
+| Kicking a snowball | December's version of the ball game: a snowball instead of the beach ball, rolled along a layer of snow, growing a little as it goes. |
+| Hot cocoa | Stay on screen: sits on the taskbar with a steaming mug, blows on it, sips, "ahh". The most likely one at night. |
+| Sledding | Stay on screen, daytime: rides a sled along a strip of snow, its runners pressing a track, flies off a drift in a spray of powder and tumbles off onto his bottom. |
+| Ice skating | Stay on screen, daytime: glides up and down a strip of ice, spins, then slips onto his bottom. |
+| Sleigh entrance | The morning briefing and meeting follow-ups (and now and then another message): a sleigh flies across the top of the screen and he parachutes down from it. This replaces the red umbrella in December. |
+| Snow dive and sled exits | Now and then when he leaves: dives head first down past the taskbar in a spray of powder, or a sled slides in and he rides it off the edge of the screen. |
+| Powder snow landing | Throw him hard: he lands in a puff of powder snow, then gets his bearings. |
+
+The settings page has a **Christmas** section: the theme is **Auto (December)**, **On** (all year, to try it out) or **Off**, and each part above has its own switch. With Auto he checks the date himself, so it starts and ends at midnight. Claude can change these too ("turn off the Christmas theme", "no more snowball fights").
 
 **See them all**
 
-Open http://127.0.0.1:47821/pet/ben3d-preview.html in a browser. It has a button for every pose (rope climbing, umbrella floating, peeking, walking, water and sip, stretch, watch, checklist, thumbs up, startle, sit, yawn, sleepy and the rest), and you can drag to turn him around. The entrances and exits themselves only play in the pet window, when the matching reminder comes up.
+Open http://127.0.0.1:47821/pet/ben3d-preview.html in a browser. It has a button for every pose (rope climbing, hanging, sliding, umbrella floating, peeking, walking, water and sip, stretch, watch, checklist, thumbs up, startle, sit, yawn, sleepy, kick, read, jumping jacks, dance, paper plane, doze, the Christmas poses and the rest), a button that puts the Christmas outfit on and off, and you can drag to turn him around. The entrances, exits and activities themselves (with the rope, ball and plane) only play in the pet window.
 
 ### How the wake word works
 

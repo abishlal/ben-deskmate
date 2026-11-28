@@ -10,6 +10,27 @@
 <div id="stage">
   <div id="floor-shadow"></div>
   <div id="rope" hidden></div>
+  <div id="ball" hidden></div>
+  <svg id="plane" hidden viewBox="0 0 28 16" width="42" height="24" aria-hidden="true">
+    <path class="wing" d="M1 8 L27 2 L10 9 Z"/><path class="fold" d="M10 9 L27 2 L12 14 Z"/>
+  </svg>
+  <!-- Christmas (pet.js): the snow and the snowman (snow.js canvases), the sled, the ice and the sleigh -->
+  <canvas id="snowback" aria-hidden="true"></canvas>
+  <div id="ice" class="xmas" hidden></div>
+  <svg id="sled" class="xmas" hidden viewBox="0 0 110 36" width="110" height="36" aria-hidden="true">
+    <path class="strut" d="M24 33 V19 M52 33 V19 M80 33 V19"/>
+    <path class="runner" d="M5 33 H88 q15 0 17 -12 q1 -8 -6 -8"/>
+    <rect class="deck" x="8" y="12" width="88" height="8" rx="3"/><rect class="deck-top" x="8" y="12" width="88" height="2.5" rx="1"/>
+    <path class="sled-rope" d="M96 16 q12 6 1 12"/>
+  </svg>
+  <svg id="sleigh" class="xmas" hidden viewBox="0 0 190 70" width="190" height="70" aria-hidden="true">
+    <path class="harness" d="M92 40 L126 38 L160 36"/>
+    <g class="mini"><ellipse cx="135" cy="36" rx="13" ry="6"/><path d="M124 38 v14 M128 38 v14 M142 38 v14 M146 38 v14"/><path d="M145 33 l7 -9 l5 2 z"/><path class="antler" d="M152 24 l-2 -8 M152 22 l5 -5"/></g>
+    <g class="mini"><ellipse cx="168" cy="33" rx="13" ry="6"/><path d="M157 35 v14 M161 35 v14 M175 35 v14 M179 35 v14"/><path d="M178 30 l7 -9 l5 2 z"/><path class="antler" d="M185 21 l-2 -8 M185 19 l5 -5"/></g>
+    <path class="sack" d="M18 30 q-4 -22 14 -24 q14 0 12 24 z"/><rect class="gift" x="40" y="16" width="16" height="15" rx="1.5"/><path class="ribbon" d="M48 16 v15 M40 23 h16"/>
+    <path class="body" d="M8 30 H84 q10 0 10 -12 h6 q0 26 -22 26 H16 q-10 0 -8 -14 z"/>
+    <path class="runner" d="M4 56 H86 q14 0 14 -10"/><path class="strut" d="M24 44 V56 M70 44 V56"/>
+  </svg>
   <div id="pet" class="sleep away" title="Click to talk · double-click to type">
     <div id="rise">
       <div id="bubble" hidden>
@@ -17,11 +38,18 @@
         <form id="type-form" hidden><input id="type-box" placeholder="Type to me…" autocomplete="off"></form>
       </div>
       <div id="stars" aria-hidden="true"><span>✦</span><span>✦</span><span>✦</span></div>
+      <div id="fx" aria-hidden="true"><span></span><span></span><span></span></div>
       <svg id="umbrella" viewBox="0 0 120 130" width="120" height="130" aria-hidden="true">
         <path class="canopy" d="M5 40 Q60 -22 115 40 Q101 31 87 40 Q73 31 60 40 Q47 31 33 40 Q19 31 5 40 Z"/>
         <path class="ribs" d="M60 9 L33 40 M60 9 L60 40 M60 9 L87 40"/>
         <circle class="tip" cx="60" cy="8" r="3"/>
         <path class="handle" d="M60 39 V116 q0 9 -7 9 q-7 0 -7 -7"/>
+      </svg>
+      <!-- the parachute he drops from the sleigh under, both hands on the lines -->
+      <svg id="chute" viewBox="0 0 140 110" width="140" height="110" aria-hidden="true">
+        <path class="lines" d="M8 44 L64 106 M48 38 L66 106 M92 38 L74 106 M132 44 L76 106"/>
+        <path class="panel a" d="M8 44 Q12 8 48 2 L48 38 Q26 36 8 44 Z"/><path class="panel b" d="M48 2 Q70 -2 92 2 L92 38 Q70 34 48 38 Z"/>
+        <path class="panel a" d="M92 2 Q128 8 132 44 Q114 36 92 38 Z"/>
       </svg>
       <div id="flip">
         <svg id="sprite" viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
@@ -75,7 +103,10 @@
       </div>
     </div>
   </div>
+  <!-- in front of him: flying snowballs and powder snow (snow.js) -->
+  <canvas id="snowfront" aria-hidden="true"></canvas>
 </div>
+<script src="snow.js"></script>
 <script src="pet.js"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module" src="pet3d.js"></script>

@@ -47,7 +47,8 @@
   function paint() {
     pet.className = anim + (facingLeft ? ' left' : '') + (present ? '' : ' away') + (window.ben3d ? ' three' : '')
       + (held || flying ? ' physics' : '') + (lifting ? ' lifting' : '')
-      + (instant ? ' instant' : '') + (entrance && entrance.kind === 'umbrella' ? ' floating' : '') + (offEdge ? ' off-edge' : '');
+      + (instant ? ' instant' : '') + (entrance && entrance.kind === 'umbrella' ? ' floating' : '') + (offEdge ? ' off-edge' : '')
+      + (activity && activity.fx ? ' fx' : '') + (entrance && entrance.kind === 'sleigh' && entrance.phase === 'float' ? ' chute' : '');
   }
   // While he is held, flying or dizzy the drag-and-throw code owns the animation; the rest waits (recover() catches up).
   function setAnim(name, force = false) { if (!force && (held || flying || stunned)) return; anim = name; paint(); }
@@ -69,7 +70,12 @@
   const ACT_FOR = { water: 'water', break: 'stretch', meeting: 'watch', reminder: 'watch', nudge: 'clipboard', focus: 'happy' };
   const NIGHT_FROM = 20, NIGHT_UNTIL = 6;   // the hours he is sleepy and has a mug
   const MOVING = new Set(['talk', 'wave', 'held', 'fly', 'dizzy', 'look', 'climb', 'float', 'peek', 'walk', 'run', 'water', 'sip',
-    'stretch', 'watch', 'clipboard', 'happy', 'startle', 'yawn']);
+    'stretch', 'watch', 'clipboard', 'happy', 'startle', 'yawn', 'hang', 'hangwave', 'slide', 'drop', 'crouch', 'kick',
+    'jacks', 'dance', 'plane', 'scoop', 'push', 'pat', 'lift', 'carrot', 'tophat', 'throw', 'splat', 'shake', 'laugh', 'cocoa',
+    'sled', 'slip', 'skate', 'spin', 'dive']);
+  // Things he does on his own while he stays on screen (besides wandering, sitting, coding and yawning).
+  const ACTIVITIES = new Set(['ropeplay', 'ball', 'read', 'jacks', 'dance', 'plane', 'doze']);
+  const HANDS_UP = 100;  // px from his feet up to his hands when they are above his head (hanging from a rope)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let entrance = null;   // { kind, phase, t0, state } while he is coming in
   let exiting = null;    // { kind, phase, t0, state } while he is going
@@ -81,10 +87,55 @@
   let instant = false, offEdge = false;
   let lookX = 0, lookY = 0, lookAt = 0;
   let waterAsked = 0;    // until when "done" still means "I drank it" after the water reminder
-  const rope = $('rope'), umbrella = $('umbrella');
+  let activity = null;   // { kind, phase, t0, state, ... } something he is doing on his own (or a rope he caught)
+  let spareRope = null;  // { x, len, until, noCatch } a rope still hanging after he was grabbed off it, or going back up
+  let ballObj = null;    // { x, vx, rot, out } the ball he kicks about
+  let ballSnow = null;   // in December it is a snowball (snow.js)
+  let paperPlane = null; // { x, y, vx, vy, dir, landed } his paper plane in flight
+  let gentle = false;    // a fall he meant (let go of a rope): no dizziness when he lands
+  let ropeX = 0, ropeLen = 0, lastActivity = '';
+  // Animations switched off on the settings page (server names: rope, ball, read, exercise, plane, doze, abseil, climbout, catch).
+  let animOff = new Set();
+  const ANIM_FOR = { ropeplay: 'rope', ball: 'ball', read: 'read', jacks: 'exercise', dance: 'exercise', plane: 'plane', doze: 'doze' };
+  const animOn = (name) => !animOff.has(ANIM_FOR[name] || name);
+  const rope = $('rope'), umbrella = $('umbrella'), ballEl = $('ball'), planeEl = $('plane'), fx = $('fx');
+
+  // ---- Christmas: the theme is "auto" (all of December), "on" or "off" (settings page); each part has its own switch.
+  let christmasMode = 'auto';
+  const XMAS_ACTS = new Set(['snowman', 'snowball', 'cocoa', 'sled', 'skate']);
+  for (const k of XMAS_ACTS) ACTIVITIES.add(k);
+  const xmas = () => christmasMode === 'on' || (christmasMode === 'auto' && new Date().getMonth() === 11);
+  const xmasOn = (name) => xmas() && fancy() && animOn(name);
+  const snowEl = { ice: $('ice'), sled: $('sled'), sleigh: $('sleigh') };
+  const snow = window.snow;   // snow.js: the snow on the ground, snowballs, the snowman and powder, drawn on canvases
+  let snowman = null;     // { x, built } the snowman he built: it stands a while, then melts away with its snow
+  let outfitAt = 0;
+  /** Show a Christmas prop at x (its left edge) and y (up from the floor), facing right or (flip) left. */
+  // (several are SVG elements, which have the hidden attribute but not the .hidden property)
+  const isHidden = (e) => e.hasAttribute('hidden');
+  function putEl(e, x, y = 0, flip = false, extra = '') {
+    if (isHidden(e) || e.classList.contains('gone')) { clearTimeout(e._fade); e.classList.remove('gone'); e.toggleAttribute('hidden', false); }
+    e.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px)${flip ? ' scaleX(-1)' : ''}${extra ? ' ' + extra : ''}`;
+  }
+  /** Fade a Christmas prop out (or hide it at once). */
+  function dropEl(e, now = false) {
+    if (isHidden(e)) return;
+    clearTimeout(e._fade);
+    if (now) { e.toggleAttribute('hidden', true); e.classList.remove('gone'); return; }
+    e.classList.add('gone');
+    e._fade = setTimeout(() => { e.toggleAttribute('hidden', true); e.classList.remove('gone'); }, 480);
+  }
+  /** Everything Christmas off the screen (he has gone), the snowman and the snow too. */
+  function clearSnow() {
+    for (const e of Object.values(snowEl)) dropEl(e, true);
+    snow.clear(); snowman = null;
+  }
   const night = () => { const h = new Date().getHours(); return h >= NIGHT_FROM || h < NIGHT_UNTIL; };
   const home = () => Math.max(0, innerWidth - HOME_FROM_RIGHT);
   const fancy = () => !!window.ben3d && !reducedMotion;   // the drawn avatar only rises and sinks
+
+  /** How he comes up when you call him: now and then down a rope from the top of the screen, asking "What?" on the way. */
+  const callWay = () => (!present && fancy() && animOn('callrope') && Math.random() < 0.35 ? 'ask' : 'rise');
 
   function arrive(how = 'rise') {
     clearTimeout(leaveTimer);
@@ -108,8 +159,8 @@
       entrance.phase = 'peek'; entrance.state = 'peek';
     } else {
       setLift(true);
-      y = topY() + (cameBy === 'rope' ? 170 : 110);
-      entrance.state = cameBy === 'rope' ? 'climb' : 'float';
+      y = topY() + (cameBy === 'rope' ? 170 : cameBy === 'abseil' || cameBy === 'ask' ? 30 : cameBy === 'sleigh' ? 200 : 110);
+      entrance.state = cameBy === 'rope' ? 'climb' : cameBy === 'abseil' || cameBy === 'ask' ? 'slide' : cameBy === 'sleigh' ? 'hang' : 'float';
     }
     place(); paint();
   }
@@ -119,12 +170,27 @@
   /** No rise-and-sink transition for a moment (he appears or goes somewhere out of sight instead). */
   function flash() { instant = true; paint(); setTimeout(() => { instant = false; paint(); }, 450); }
 
-  function showRope(bottom) {   // bottom: how far down the stage the rope reaches, in px from its top
+  function showRope(bottom, rx = x + 57) {   // bottom: how far down the stage the rope reaches, in px from its top
+    ropeX = rx; ropeLen = Math.max(0, bottom);
     rope.hidden = false;
-    rope.style.transform = `translateX(${(x + 57).toFixed(1)}px)`;
-    rope.style.height = `${Math.max(0, bottom).toFixed(1)}px`;
+    rope.style.transform = `translateX(${rx.toFixed(1)}px)`;
+    rope.style.height = `${ropeLen.toFixed(1)}px`;
   }
   const hideRope = () => { rope.hidden = true; rope.style.height = '0px'; };
+  const ropeShown = () => !rope.hidden && ropeLen > 60;
+  /** The rope goes back up to the top of the screen (drawn by frame() through spareRope). */
+  function retractRope(now) { if (!rope.hidden) spareRope = { x: ropeX, len: ropeLen, until: now, noCatch: true }; }
+  function drawSpare(now) {
+    const r = spareRope;
+    if (now < r.until) { showRope(r.len, r.x); return; }
+    const p = (now - r.until) / 400;
+    if (p >= 1) { spareRope = null; hideRope(); maybeUnlift(); return; }
+    showRope(r.len * (1 - ease(p)), r.x);
+  }
+  /** The window only stays the size of the screen while something needs the room. */
+  function maybeUnlift() {
+    if (lifted && !held && !flying && !activity && !entrance && !exiting && !spareRope && y <= 0) setLift(false);
+  }
   const ease = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
 
   function stepEntrance(now, dt) {
@@ -152,12 +218,64 @@
         showRope(end * (1 - ease(s / 0.4)));
         if (y <= 0) { y = 0; squash(Math.min(900, -e.vy * 0.6), now); hideRope(); endEntrance(now); }
       }
+    } else if (e.kind === 'ask') {        // called: down a rope from the top, hang there asking "What?", then jump down
+      const hangY = Math.max(0, H * 0.58 - HANDS_UP), len = H - hangY - 45;   // the rope reaches down past his hands
+      if (e.phase === 'start') {
+        e.rx = x + 57; showRope(len * ease(s / 0.35), e.rx);
+        if (s > 0.35) { e.phase = 'slide'; e.t0 = now; e.from = y; e.dur = Math.min(1.3, Math.max(0.6, (y - hangY) / 700)); }
+      } else if (e.phase === 'slide') {
+        const p = Math.min(1, s / e.dur);
+        y = hangY + (e.from - hangY) * (1 - ease(p));
+        showRope(len, e.rx);
+        if (p >= 1) {
+          y = hangY; e.phase = 'hang'; e.t0 = now; e.state = 'hang';
+          if (!youText && (replyText === 'Yes?' || replyText === 'Listening…')) { replyText = 'What?'; render(); }
+        }
+      } else if (e.phase === 'hang') {    // both hands on the rope, a little swing, then a wave
+        y = hangY + Math.sin(s * 6) * 4;
+        showRope(len, e.rx);
+        if (s > 0.6) e.state = 'hangwave';
+        if (s > 1.6 || mode === 'think' || mode === 'talk') { e.phase = 'jump'; e.t0 = now; e.vy = 220; e.state = 'fly'; }
+      } else {                            // lets go and drops to the taskbar; the rope goes back up
+        e.vy -= GRAVITY * dt; y += e.vy * dt;
+        showRope(len * (1 - ease(s / 0.4)), e.rx);
+        if (y <= 0) { y = 0; squash(Math.min(900, -e.vy * 0.6), now); hideRope(); endEntrance(now); }
+      }
+    } else if (e.kind === 'abseil') {     // a rope to the floor, and down it in a few bounds
+      const len = H - 30;
+      if (e.phase === 'start') {
+        e.rx = x + 57; showRope(len * ease(s / 0.5), e.rx);
+        if (s > 0.5) { e.phase = 'slide'; e.t0 = now; }
+      } else if (e.phase === 'slide') {
+        y = Math.max(40, y - dt * (260 + 260 * Math.abs(Math.sin(s * 5))));
+        showRope(len, e.rx);
+        if (y <= 40) { e.phase = 'hop'; e.t0 = now; e.state = 'drop'; }
+      } else {
+        y = Math.max(0, y - dt * 260); showRope(len, e.rx);
+        if (y <= 0) { squash(380, now); endEntrance(now); }
+      }
     } else if (e.kind === 'umbrella') {   // drifting down, swaying, slowing near the ground
       if (e.phase === 'start') { e.phase = 'float'; e.x0 = x; }
       const speed = 240 * Math.min(1, 0.35 + y / 260);
       y = Math.max(0, y - speed * dt);
       x = e.x0 + Math.sin(s * 1.7) * 22;
       if (y <= 0) { squash(300, now); x = e.x0; endEntrance(now); }
+    } else if (e.kind === 'sleigh') {     // a sleigh flies across the top; he drops from it under a parachute
+      const W = area().width, fromLeft = e.fromLeft ?? (e.fromLeft = x + 60 > W / 2), dir = fromLeft ? 1 : -1;
+      if (e.phase === 'start') { e.sx = fromLeft ? -200 : W + 10; e.phase = 'fly'; e.x0 = x; }
+      e.sx += dir * 430 * dt;
+      const skyY = H - 78;
+      if (e.sx < -220 || e.sx > W + 30) dropEl(snowEl.sleigh, true);
+      else putEl(snowEl.sleigh, e.sx, skyY, !fromLeft);
+      if (e.phase === 'fly') {
+        y = H + 200;                                        // out of sight above the screen until the drop
+        if ((e.sx + 95 - (e.x0 + 60)) * dir >= 0) { e.phase = 'float'; e.t0 = now; y = Math.max(0, skyY - 170); paint(); }
+      } else {                                              // under the parachute: drifting down, swaying
+        const speed = 150 * Math.min(1, 0.4 + y / 300);
+        y = Math.max(0, y - speed * dt);
+        x = e.x0 + Math.sin(s * 1.5) * 26;
+        if (y <= 0) { squash(300, now); x = e.x0; dropEl(snowEl.sleigh); endEntrance(now); }
+      }
     } else if (e.kind === 'peek') {
       if (e.phase === 'peek' && s > 1.6) {   // had a look: walk in
         e.phase = 'walk'; e.state = 'walk'; facingLeft = true;
@@ -169,8 +287,9 @@
 
   function endEntrance(now) {
     const kind = entrance && entrance.kind;
-    entrance = null; stroll = null; hideRope();
-    if (kind === 'rope' || kind === 'umbrella') setLift(false);
+    entrance = null; stroll = null;
+    if (kind === 'abseil') retractRope(now); else hideRope();
+    if (kind === 'rope' || kind === 'umbrella' || kind === 'sleigh' || kind === 'ask') setLift(false);
     intro = act ? null : { state: 'wave', until: now + 1300 };
     paint(); place();
   }
@@ -178,7 +297,8 @@
   /** Grabbed, dismissed or called back while on the move: drop whatever entrance or exit is running. */
   function abortMotion() {
     const wasLifted = entrance && entrance.kind !== 'peek';
-    entrance = null; exiting = null; stroll = null; hideRope();
+    if (exiting && exiting.kind === 'sledoff') dropEl(snowEl.sled);
+    entrance = null; exiting = null; stroll = null; hideRope(); dropEl(snowEl.sleigh);
     if (wasLifted && !held && !flying && y <= 0) setLift(false);
     paint();
   }
@@ -190,8 +310,22 @@
     act = null; oneShot = null; intro = null;
     youText = replyText = ''; render();
     // after the rope: walk off the nearer side of the screen, or hop and drop down behind the taskbar
-    const how = cameBy === 'peek' ? 'walk' : cameBy === 'rope' ? pick(['walk', 'hop']) : 'wave';
-    if (how === 'walk') {
+    // ... or now and then a rope comes down and he climbs up it and out of the top of the screen
+    const climb = animOn('climbout') ? ['climb'] : [];
+    let how = cameBy === 'peek' ? 'walk' : cameBy === 'rope' ? pick(['walk', 'hop', ...climb]) : pick(['wave', 'wave', ...climb]);
+    // December: now and then he dives head first into the snow below the screen, or rides off the screen on a sled
+    if (cameBy !== 'peek' && xmasOn('snowexit') && Math.random() < 0.45) how = pick(['snowdive', 'sledoff']);
+    const W = area().width, roomy = x + 60 < W / 2 ? 1 : -1;
+    if (how === 'snowdive') {
+      exiting = { kind: 'snowdive', phase: 'crouch', t0: now, state: 'crouch', dir: roomy };
+      facingLeft = roomy < 0;
+    } else if (how === 'sledoff') {
+      exiting = { kind: 'sledoff', phase: 'sled', t0: now, state: 'idle', dir: -roomy, v: 40 };   // off the nearer edge
+      facingLeft = roomy > 0;
+    } else if (how === 'climb') {
+      exiting = { kind: 'climb', phase: 'drop', t0: now, state: 'look', rx: x + 57 };
+      setLift(true);
+    } else if (how === 'walk') {
       exiting = { kind: 'walk', phase: 'walk', t0: now, state: 'walk' };
       const right = cameBy === 'peek' || x + 60 > area().width / 2;
       facingLeft = !right;
@@ -204,12 +338,54 @@
     paint();
   }
 
-  function stepExit(now) {
+  function stepExit(now, dt) {
     const e = exiting;
     if (held || flying) { abortMotion(); return; }
     if (lifting) { e.t0 = now; return; }
     const s = (now - e.t0) / 1000, H = stage.clientHeight;
     if (e.kind === 'wave') { if (s > 0.8) hide(); return; }
+    if (e.kind === 'climb') {
+      const len = H - 30, step = (phase, state) => { e.phase = phase; e.t0 = now; e.state = state; };
+      if (e.phase === 'drop') { showRope(len * ease(s / 0.6), e.rx); if (s > 0.7) step('crouch', 'crouch'); }
+      else if (e.phase === 'crouch') { showRope(len, e.rx); if (s > 0.3) step('grab', 'hang'); }
+      else if (e.phase === 'grab') { y = 40 * ease(s / 0.25); showRope(len, e.rx); if (s > 0.4) step('up', 'climb'); }
+      else {
+        y += dt * 320 * (0.55 + 0.45 * Math.abs(Math.sin(s * 7))); showRope(len, e.rx);
+        if (y > H + 10) { hide(true); return; }   // out of the top: rope and all
+      }
+      place();
+      return;
+    }
+    if (e.kind === 'snowdive') {          // he crouches and dives head first down past the floor, in a spray of powder
+      if (e.phase === 'crouch') { if (s > 0.4) { e.phase = 'dive'; e.t0 = now; e.state = 'dive'; e.x0 = x; } }
+      else {
+        const p = Math.min(1, s / 0.55);
+        x = e.x0 + e.dir * 70 * p; y = Math.sin(p * Math.PI) * 55;
+        place();
+        if (p >= 1) {
+          const at = x + 60 + e.dir * 12;
+          hide();                        // in he goes
+          snow.burst(at, 0, { n: 46, up: 300, spread: 150, dir: e.dir, cloud: 1.3 });
+        }
+      }
+      return;
+    }
+    if (e.kind === 'sledoff') {           // a sled slides in under him, he sits down and rides off the edge
+      const W = area().width;
+      if (e.phase === 'sled') {
+        putEl(snowEl.sled, x + 5, 0, e.dir < 0);
+        e.state = s < 0.4 ? 'idle' : 'crouch';
+        if (s > 0.7) { e.phase = 'ride'; e.t0 = now; e.state = 'sled'; y = 12; }
+      } else {
+        e.v = Math.min(520, e.v + 380 * dt);
+        x += e.dir * e.v * dt; y = 12;
+        putEl(snowEl.sled, x + 5, 0, e.dir < 0);
+        place();
+        if (x <= -135 || x >= W - 120 + 135) { dropEl(snowEl.sled, true); hide(true); }   // (place() stops him 140 px past an edge)
+      }
+      if (e.phase === 'sled') place();
+      return;
+    }
     if (e.kind === 'hop') {               // a hop up, and down he goes behind the taskbar
       y = Math.max(0, Math.sin(Math.min(1, s / 0.45) * Math.PI) * 45);
       place();
@@ -221,15 +397,19 @@
   function cancelExit() {
     const e = exiting;
     exiting = null; stroll = null;
-    if (e.kind === 'hop') { y = 0; place(); }
-    else if (e.kind === 'walk') { const to = Math.min(Math.max(0, x), Math.max(0, area().width - 120)); facingLeft = to < x; stroll = { to, speed: 150, done: null }; }
+    if (e.kind === 'climb') { retractRope(performance.now()); if (y > 0) dropFrom(); }
+    if (e.kind === 'sledoff') dropEl(snowEl.sled);
+    if (e.kind === 'hop' || e.kind === 'snowdive' || e.kind === 'sledoff') { y = 0; place(); }
+    if (e.kind === 'walk' || e.kind === 'sledoff') { const to = Math.min(Math.max(0, x), Math.max(0, area().width - 120)); facingLeft = to < x; stroll = { to, speed: 150, done: null }; }
     paint();
   }
 
   /** Out of sight at once. offstage: he is already off the screen (walked past the edge), so no sinking. */
   function hide(offstage = false) {
-    const wasLifted = entrance && entrance.kind !== 'peek';
+    const wasLifted = lifted && !held && !flying;
     entrance = null; exiting = null; stroll = null; act = null; oneShot = null; intro = null; hideRope();
+    activity = null; spareRope = null; ballObj = null; stepBall(0);
+    clearSnow();
     if (offstage) flash();
     present = false; offEdge = false;
     if (offstage || wasLifted) y = 0;
@@ -265,9 +445,10 @@
 
   // The 3D Ben (pet3d.js sets window.ben3d when WebGL works) follows the same states as the drawn one.
   function benState(now) {
-    if (anim === 'held' || anim === 'fly' || anim === 'dizzy') return anim;
+    if (anim === 'held' || anim === 'fly' || anim === 'dizzy' || anim === 'drop') return anim;
     if (entrance) return entrance.state;
     if (exiting) return exiting.state;
+    if (activity) return activity.state;
     if (stroll) return 'walk';
     if (oneShot) { if (now < oneShot.until) return oneShot.state; oneShot = null; }
     let state = { listen: 'listen', think: 'think', talk: 'talk', sleep: 'sleep', walk: 'walk', run: 'run', sit: 'sit', type: 'think' }[anim]
@@ -295,6 +476,10 @@
       ben.setSpeaking(playing);
       ben.setFacing(facingLeft ? -1 : 1);
       if (ben.setNight) ben.setNight(night());
+      if (ben.setOutfit && now > outfitAt) {   // December: dressed for Christmas
+        outfitAt = now + 2000;
+        ben.setOutfit({ on: xmas() && animOn('outfit') });
+      }
       if (now - lookAt > 4000) { lookX *= 0.9; lookY *= 0.9; }   // the pointer went still or away: back to looking ahead
       ben.setLook(lookX, lookY);
     }
@@ -304,7 +489,7 @@
     clearTimeout(leaveTimer);
     if (settings.stay) return;
     leaveTimer = setTimeout(() => {
-      if (mode !== 'ambient' && mode !== 'sleep' || !typeForm.hidden || playing || held || flying || stunned || entrance) { leaveSoon(3000); return; }
+      if (mode !== 'ambient' && mode !== 'sleep' || !typeForm.hidden || playing || held || flying || stunned || entrance || activity) { leaveSoon(3000); return; }
       youText = replyText = ''; render(); leave();
     }, ms);
   }
@@ -317,7 +502,7 @@
       act = null;
       if (intro && intro.state === 'look') intro.state = 'wave';   // called up: wave hello rather than look round
     }
-    if (next === 'listen' || next === 'think' || next === 'talk') arrive();
+    if (next === 'listen' || next === 'think' || next === 'talk') arrive(next === 'listen' && !followUp ? callWay() : 'rise');
     if (next === 'ambient') {
       setAnim('idle'); nextDecision = performance.now() + 3000 + Math.random() * 3000;
       if (settings.stay) arrive(); else leaveSoon(LINGER_MS);
@@ -330,7 +515,8 @@
   function place() {
     const max = Math.max(0, area().width - 120);
     // Peeking in or walking off, he may be partly past an edge of the screen.
-    const pastEdge = (entrance && entrance.kind === 'peek') || (exiting && exiting.kind === 'walk') || (stroll && (stroll.to > max || stroll.to < 0));
+    const pastEdge = (entrance && entrance.kind === 'peek') || (exiting && (exiting.kind === 'walk' || exiting.kind === 'sledoff'))
+      || (stroll && (stroll.to > max || stroll.to < 0));
     x = pastEdge ? Math.min(max + 140, Math.max(-140, x)) : Math.min(max, Math.max(0, x));
     const beyond = x > max + 1 || x < -1;
     if (beyond !== offEdge) { offEdge = beyond; paint(); }   // the bubble waits until he is on the screen
@@ -338,27 +524,440 @@
     bubble.classList.toggle('edge-left', x < 110);
     bubble.classList.toggle('edge-right', x > max - 110);
     // A shadow on the floor under him while he is off it: smaller and fainter the higher he is.
-    const high = Math.min(1, y / 400), off = present && (held || y > 2);
+    const high = Math.min(1, y / 400), off = present && (held || y > 2) && !(entrance && entrance.kind === 'sleigh' && entrance.phase === 'fly');
     floorShadow.style.opacity = off ? (1 - high * 0.6).toFixed(2) : '0';
     floorShadow.style.transform = `translateX(${x}px) scale(${(1 - high * 0.5).toFixed(2)})`;
   }
 
-  /** What he does next while on screen with nothing to do (stay mode): wander, sit, code a bit, yawn. */
+  /** What he does next while on screen with nothing to do (stay mode): wander, sit, code a bit, yawn, or one of
+      the activities (rope climbing, a ball, a book, jumping jacks, a dance, a paper plane, a nap). */
   function decide(now) {
-    const r = Math.random(), late = night();
-    if (r < (late ? 0.25 : 0.45)) {
+    const late = night(), can = fancy() ? 1 : 0;
+    const options = late
+      ? [['walk', 15], ['sit', 14], ['yawn', 10], ['idle', 6], ['doze', 22 * can], ['read', 14 * can], ['ropeplay', 6 * can], ['plane', 5 * can]]
+      : [['walk', 22], ['run', 5], ['sit', 10], ['type', 8], ['yawn', 4], ['idle', 4], ['ropeplay', 10 * can],
+        ['ball', 10 * can], ['read', 7 * can], ['jacks', 5 * can], ['dance', 5 * can], ['plane', 6 * can]];
+    if (xmas()) {   // December: the snow comes out
+      options.push(...(late ? [['cocoa', 16 * can], ['snowman', 5 * can]]
+        : [['snowman', 9 * can], ['snowball', 8 * can], ['cocoa', 6 * can], ['sled', 7 * can], ['skate', 7 * can]]));
+      for (const o of options) if (o[0] === 'snowman' && snowman) o[1] = 0;   // one snowman at a time
+    }
+    for (const o of options) if (ACTIVITIES.has(o[0]) && !animOn(o[0])) o[1] = 0;   // switched off on the settings page
+    let choice = 'idle';
+    for (let tries = 0; tries < 3; tries++) {   // not the same activity twice in a row
+      let r = Math.random() * options.reduce((n, [, w]) => n + w, 0);
+      for (const [name, w] of options) { if ((r -= w) < 0) { choice = name; break; } }
+      if (choice !== lastActivity) break;
+    }
+    if (choice === 'walk' || choice === 'run') {
       targetX = Math.random() * Math.max(0, innerWidth - 120);
-      const run = !late && Math.random() < 0.2;
-      speed = run ? 190 : 55;
+      speed = choice === 'run' ? 190 : 55;
       facingLeft = targetX < x;
-      setAnim(run ? 'run' : 'walk');
+      setAnim(choice);
       return;
     }
-    if (r < 0.68) setAnim('sit');
-    else if (r < 0.8 && !late) setAnim('type');
-    else if (r < 0.9) { setAnim('idle'); play('yawn', 2100); }
+    if (ACTIVITIES.has(choice)) { lastActivity = choice; startActivity(choice, now); return; }
+    if (choice === 'sit') setAnim('sit');
+    else if (choice === 'type') setAnim('type');
+    else if (choice === 'yawn') { setAnim('idle'); play('yawn', 2100); }
     else setAnim('idle');
     nextDecision = now + 5000 + Math.random() * 9000;
+  }
+
+  // ---------------------------------------------------------------- activities (stay mode)
+  function startActivity(kind, now) {
+    if (activity || !fancy() || !present || held || flying) return;
+    const dir = x + 60 < area().width / 2 ? 1 : -1;   // towards the side with more room
+    const r = Math.random();
+    activity = { kind, phase: 'start', t0: now, state: 'idle', dir,
+      until: now + ({ read: 12000 + r * 8000, doze: 15000 + r * 15000, jacks: 4300, dance: 6500, cocoa: 11000 + r * 8000 }[kind] || 0) };
+    if (kind === 'doze' || kind === 'dance') {
+      activity.fx = true;
+      for (const span of fx.children) span.textContent = kind === 'doze' ? 'z' : '♪';
+    }
+    if (kind === 'ropeplay') setLift(true);
+    setAnim('idle');
+    paint();
+  }
+
+  function endActivity(now) {
+    if (activity) tidySnow(activity, true);
+    activity = null; paint();
+    setAnim('idle');
+    if (y > 0 && !held && !flying) { dropFrom(); return; }   // never left standing on thin air
+    nextDecision = now + 4000 + Math.random() * 6000;
+    maybeUnlift();
+    if (!settings.stay && (mode === 'ambient' || mode === 'sleep')) leaveSoon(LINGER_MS);   // he had caught a rope
+  }
+
+  /** Called away from it (a message, a call, picked up): a rope he is hanging from, he lets go. */
+  function stopActivity(now) {
+    const a = activity;
+    if (!a) return;
+    tidySnow(a, false);
+    activity = null; paint();
+    if (ropeShown() && !spareRope) retractRope(now);
+    if (ballObj && !ballObj.out) ballObj = null;
+    if (y > 0 && !held && !flying) dropFrom();
+    else maybeUnlift();
+  }
+
+  /** He lets go on purpose and falls feet first (the throw physics does the falling and the landing). */
+  function dropFrom() {
+    flying = true; gentle = true; vx = 0; vy = 0; hardest = 0;
+    setAnim('drop', true);
+  }
+
+  function activityOver() {
+    const a = activity;
+    const talking = !bubble.hidden && !(lastQuip && replyText === lastQuip && !youText);   // his own quip is not a message
+    return !present || entrance || exiting
+      || (!a.caught && (!settings.stay || mode !== 'ambient' || talking || !typeForm.hidden));
+  }
+
+  function stepActivity(now, dt) {
+    const a = activity;
+    if (lifting) { a.t0 = now; return; }
+    const s = (now - a.t0) / 1000, H = stage.clientHeight;
+    const to = (phase, state) => { a.phase = phase; a.t0 = now; if (state) a.state = state; };
+    switch (a.kind) {
+      case 'read': case 'doze': case 'jacks': case 'dance': case 'cocoa':
+        a.state = a.kind;
+        if (now > a.until) endActivity(now);
+        return;
+      case 'snowman': case 'snowball': case 'sled': case 'skate':
+        stepSnowPlay(a, now, dt, s, to);
+        if (activity === a) place();
+        return;
+      case 'plane':   // folds it, throws it towards the side with more room, watches it glide down
+        a.state = 'plane'; facingLeft = a.dir < 0;
+        if (!a.thrown && s > 1.95) { a.thrown = true; launchPlane(a.dir); }
+        if (s > 5.4) endActivity(now);
+        return;
+      case 'ropeplay': {   // a rope comes down; he climbs up it, hangs and waves, slides down
+        const low = Math.max(30, H - a.len - HANDS_UP);   // as low as he can be with his hands still on it
+        if (a.phase === 'start') { a.rx = x + 57; a.len = H - 30; to('drop', 'look'); }
+        else if (a.phase === 'drop') { showRope(a.len * ease(s / 0.6), a.rx); if (s > 0.8) to('crouch', 'crouch'); }
+        else if (a.phase === 'crouch') { showRope(a.len, a.rx); if (s > 0.35) to('grab', 'hang'); }
+        else if (a.phase === 'grab') { y = 40 * ease(s / 0.25); showRope(a.len, a.rx); if (s > 0.4) { a.top = H * (0.3 + Math.random() * 0.25); to('up', 'climb'); } }
+        else if (a.phase === 'up') {
+          y = Math.min(a.top, y + dt * 95 * (0.45 + 0.55 * Math.abs(Math.sin(s * 6))));
+          showRope(a.len, a.rx);
+          if (y >= a.top) to('wave', 'hangwave');
+        } else if (a.phase === 'wave') { y = a.top + Math.sin(s * 3) * 2; showRope(a.len, a.rx); if (s > 2.2) to('slide', 'slide'); }
+        else if (a.phase === 'caught') { showRope(a.len, a.rx); if (s > 1.1) to('slide', 'slide'); }   // after catching it
+        else if (a.phase === 'slide') {
+          y = Math.max(low, y - dt * (160 + 420 * Math.min(1, s)));
+          showRope(a.len, a.rx);
+          if (y <= low) {
+            if (low > 45) { activity = null; retractRope(now); dropFrom(); paint(); return; }   // a short rope: he drops off its end
+            to('hop', 'drop');
+          }
+        } else if (a.phase === 'hop') {
+          y = Math.max(0, y - dt * 260); showRope(a.len, a.rx);
+          if (y <= 0) { squash(380, now); retractRope(now); endActivity(now); }
+        }
+        place();
+        return;
+      }
+      case 'ball': {   // kicks a ball along the taskbar, runs after it, and boots it off the screen on the third kick
+        const W = area().width, max = Math.max(0, W - 120);
+        if (a.phase === 'start') {
+          a.kicks = 0; a.kickDir = a.dir; facingLeft = a.dir < 0;
+          ballObj = { x: x + 60 + a.dir * 36, vx: 0, rot: 0, out: false };
+          if (xmas()) {   // December: a snowball instead of the beach ball, rolled along a layer of snow; it grows as it goes
+            snow.drift(-60, W + 60, 6, 80);
+            ballSnow = snow.ball({ x: ballObj.x, y: 8, r: 8 });
+          }
+          to('ready', 'idle');
+        } else if (a.phase === 'ready') { if (s > 0.7) to('kick', 'kick'); }
+        else if (a.phase === 'kick') {
+          if (!ballObj) { endActivity(now); return; }   // the ball has gone (rolled off the screen)
+          facingLeft = a.kickDir < 0;
+          if (!a.hit && s > 0.2) {
+            a.hit = true; a.kicks++;
+            ballObj.out = a.kicks >= 3;
+            ballObj.vx = a.kickDir * (ballObj.out ? 900 : 380 + Math.random() * 220);
+          }
+          if (s > 0.6) { a.hit = false; if (ballObj.out) to('bye', 'wave'); else to('chase', 'run'); }
+        } else if (a.phase === 'chase') {
+          if (!ballObj) { endActivity(now); return; }
+          // the next kick goes the way with more room; the last one off the nearer edge of the screen
+          const last = a.kicks >= 2, left = ballObj.x < W / 2;
+          a.kickDir = last ? (left ? -1 : 1) : (left ? 1 : -1);
+          const spot = Math.min(max, Math.max(0, ballObj.x - 60 - a.kickDir * 36)), gap = spot - x, step = 190 * dt;
+          if (Math.abs(gap) > step) { x += Math.sign(gap) * step; facingLeft = gap < 0; a.state = 'run'; }
+          else { x = spot; facingLeft = a.kickDir < 0; a.state = 'idle'; if (Math.abs(ballObj.vx) < 25) to('kick', 'kick'); }
+          if (s > 15) { ballObj = null; endActivity(now); return; }
+        } else if (a.phase === 'bye') { if (s > 1.4) endActivity(now); }
+        place();
+        return;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Christmas activities (December, stay mode)
+  /** Moves v toward goal by at most step; returns the new value. */
+  const approach = (v, goal, step) => (Math.abs(goal - v) <= step ? goal : v + Math.sign(goal - v) * step);
+
+  function stepSnowPlay(a, now, dt, s, to) {
+    const W = area().width, max = Math.max(0, W - 120), cx = x + 60;
+    switch (a.kind) {
+      case 'snowman': {   // in the bottom-left corner: snow settles, he rolls a ball through it so it grows into the base,
+        // rolls a second one for the middle and lifts it on, packs the head by hand, then a carrot nose and a hat
+        const SX = 62;   // the snowman's middle
+        const roll = (goal, cap) => {   // pushes a.b toward goal; it picks up the snow it rolls over and grows
+          const b = a.b, before = b.x, speed = Math.max(34, 62 - b.r);
+          b.x = approach(b.x, goal, speed * dt);
+          const lead = (p) => p + a.dir * b.r * 0.35;
+          if (b.r < cap) b.r = Math.min(cap, Math.sqrt(b.r * b.r + 0.3 * snow.take(lead(before), lead(b.x))));
+          else snow.press(lead(before), lead(b.x));
+          b.rot += (b.x - before) / b.r;
+          b.y = b.r - 1 + snow.depthAt(b.x) * 0.4;
+          x = Math.min(max, b.x - a.dir * (b.r + 24) - 60); facingLeft = a.dir < 0;
+          return b.x === goal;
+        };
+        const lift = (p, from, toX, toY) => {   // the ball in his hands, up and over onto the snowman
+          const e = ease(Math.min(1, p));
+          a.b.x = from.x + (toX - from.x) * e; a.b.y = from.y + (toY - from.y) * e + Math.sin(e * Math.PI) * 22;
+        };
+        if (a.phase === 'start') {
+          a.dir = -1; a.R = Math.min(W - 30, SX + 470);
+          snow.drift(-40, a.R, 9, 80);
+          a.walk = Math.min(max, SX + 260 + 30);   // where he starts the base: its ball will be 260 px from the corner
+          to('walk', 'walk');
+        } else if (a.phase === 'walk') {
+          const before = x; x = approach(x, a.walk, 110 * dt);
+          if (x !== before) facingLeft = x < before;
+          else a.state = 'idle';
+          if (x === a.walk && s > 1.2) {   // (the snow has settled by now)
+            facingLeft = true; a.part = 0;
+            a.b = snow.ball({ x: x + 60 - 30, y: 2, r: 2.5 });
+            to('scoop', 'scoop');
+          }
+        } else if (a.phase === 'scoop') {   // packs a small ball to start it (or, by hand, the head)
+          a.b.r = 2.5 + Math.min(1, s / 1.2) * (a.part === 2 ? 8.5 : 4.5); a.b.y = a.b.r;
+          if (s > 1.3) {
+            if (a.part === 2) { a.from = { x: a.b.x, y: a.b.y }; to('lift', 'lift'); }
+            else to('roll', 'push');
+          }
+        } else if (a.phase === 'roll') {
+          if (a.part === 0 && roll(SX, 26)) {   // the base, in the corner
+            a.man = snow.snowman(SX); a.man.b[0] = a.b; a.man.base = a.b.r; snow.drop(a.b); a.b = null;
+            to('pat', 'pat');
+          } else if (a.part === 1 && roll(SX + a.man.base + a.b.r + 2, a.man.base * 0.74)) {
+            a.from = { x: a.b.x, y: a.b.y }; to('lift', 'lift');
+          }
+        } else if (a.phase === 'pat') {   // pats the snow firm
+          if (s > 1.2) {
+            if (a.part === 0) {   // off to the untouched snow at the far end for the middle ball
+              a.part = 1; a.walk = Math.min(max, a.R - 70); to('fetch', 'walk');
+            } else {
+              a.part = 2; a.b = snow.ball({ x: x + 60 - 28, y: 2, r: 2.5 }); snow.take(x + 20, x + 50, 0.4); to('scoop', 'scoop');
+            }
+          }
+        } else if (a.phase === 'fetch') {
+          const before = x; x = approach(x, a.walk, 120 * dt);
+          if (x !== before) facingLeft = x < before;
+          if (x === a.walk) { facingLeft = true; a.b = snow.ball({ x: x + 60 - 30, y: 2, r: 2.5 }); to('scoop', 'scoop'); }
+        } else if (a.phase === 'lift') {
+          const st = snow.stack(a.man);
+          const toY = a.part === 1 ? st.yb + st.rb * 0.82 + a.b.r * 0.78 : st.ym + st.rm * 0.8 + a.b.r * 0.78;
+          lift(s / 0.9, a.from, SX, toY);
+          if (s > 0.95) {
+            if (a.part === 1) { a.man.b[1] = a.b; a.man.mid = a.b.r; } else { a.man.b[2] = a.b; a.man.head = a.b.r; }
+            snow.drop(a.b); a.b = null;
+            if (a.part === 1) to('pat', 'pat'); else to('carrot', 'carrot');
+          }
+        } else if (a.phase === 'carrot') {
+          if (s > 0.7) { a.man.face = true; a.man.arms = true; }
+          if (s > 1.25) to('tophat', 'tophat');
+        } else if (a.phase === 'tophat') {
+          if (s > 0.8) a.man.hat = true;
+          if (s > 1.3) { a.back = Math.min(max, x + 50); to('back', 'walk'); }
+        } else if (a.phase === 'back') {   // a few steps back, still looking at it
+          x = approach(x, a.back, 70 * dt); facingLeft = true;
+          if (x === a.back || s > 1.5) { to('admire', 'happy'); quip(pick(['Meet Mr. Snow!', 'Ta-da! A snowman.', 'Not bad, if I say so myself.']), 2200); }
+        } else if (a.phase === 'admire' && s > 2.0) {
+          snowman = { x: SX, built: now };
+          endActivity(now);
+        }
+        return;
+      }
+      case 'snowball': {   // packs a snowball, throws it off the edge of the screen, and one comes flying back
+        const fx0 = cx + a.dir * 4, fy0 = 108;   // his face
+        if (a.b) {
+          a.b.vy -= 260 * dt; a.b.x += a.b.vx * dt; a.b.y += a.b.vy * dt; a.b.rot += a.b.vx * dt / 40;
+          if (!a.b.incoming && (a.b.x < -20 || a.b.x > W + 20)) { snow.drop(a.b); a.b = null; }
+        }
+        if (a.phase === 'start') {
+          a.round = 0; facingLeft = a.dir < 0;
+          if (!snowman) snow.drift(cx - 110, cx + 110, 6, 60);   // a little snow to make them from
+          to('pat', 'pat');
+        } else if (a.phase === 'pat') {
+          facingLeft = a.dir < 0;
+          if (s > 0.2 && !a.dug) { a.dug = true; snow.take(cx + a.dir * 10, cx + a.dir * 40, 0.5); }
+          if (s > 1.1) { a.thrown = false; a.dug = false; to('throw', 'throw'); }
+        } else if (a.phase === 'throw') {
+          if (!a.thrown && s > 0.45) { a.thrown = true; a.b = snow.ball({ x: cx + a.dir * 28, y: 112, r: 5.5, front: true, vx: a.dir * 780, vy: 170 }); }
+          if (s > 0.9) to('wait', 'idle');
+        } else if (a.phase === 'wait') {
+          if (!a.b && s > 1.0) {   // here it comes, from where his went
+            const from = a.dir > 0 ? W + 10 : -10, T = Math.abs(fx0 - from) / 780;
+            a.b = snow.ball({ x: from, y: 125, r: 6, front: true, vx: -a.dir * 780, vy: (fy0 - 125 + 0.5 * 260 * T * T) / T, incoming: true });
+            to('incoming', 'idle');
+          }
+        } else if (a.phase === 'incoming') {
+          if (a.b && (a.b.x - fx0) * a.dir <= 12) {   // splat: it bursts on his face and some of it sticks
+            snow.drop(a.b); a.b = null;
+            snow.splat(fx0, fy0);
+            to('splat', 'splat'); quip(pick(['Hey!', 'Pfft!', 'Ack! Snow!', 'Right in the face…']), 1500);
+          } else if (s > 4) to('laugh', 'laugh');
+        } else if (a.phase === 'splat') { if (s > 0.9) { snow.shed(); to('shake', 'shake'); } }
+        else if (a.phase === 'shake') {
+          if (s > 1.0) { a.round++; if (a.round < 2) to('pat', 'pat'); else to('laugh', 'laugh'); }
+        } else if (a.phase === 'laugh' && s > 1.6) endActivity(now);
+        return;
+      }
+      case 'sled': {   // snow along the way and a drift; he rides, jumps off the drift and tumbles off onto his bottom
+        const lift = () => snow.depthAt(x + 60) * 0.85;   // the sled rides on top of the snow
+        if (a.phase === 'start') {
+          const room = a.dir > 0 ? max - x : x;
+          if (room < 220) { endActivity(now); return; }
+          a.travel = Math.min(room - 30, 560); a.x0 = x; a.bump = cx + a.dir * a.travel * 0.72;
+          facingLeft = a.dir < 0;
+          const L = Math.min(cx, cx + a.dir * a.travel), R = Math.max(cx, cx + a.dir * a.travel);
+          snow.drift(L - 90, R + 90, 7, 70); snow.bump(a.bump, 20, 30);
+          putEl(snowEl.sled, x + 5, 0, a.dir < 0);
+          to('settle', 'idle');
+        } else if (a.phase === 'settle') { putEl(snowEl.sled, x + 5, lift(), a.dir < 0); if (s > 1.0) to('hop', 'crouch'); }
+        else if (a.phase === 'hop') { putEl(snowEl.sled, x + 5, lift(), a.dir < 0); if (s > 0.35) { y = 12 + lift(); a.v = 40; to('ride', 'sled'); } }
+        else if (a.phase === 'ride') {
+          const before = x;
+          a.v = Math.min(360, a.v + 260 * dt); x += a.dir * a.v * dt; y = 12 + lift();
+          snow.press(before + 25, x + 95, 0.3);   // its runners leave a track
+          putEl(snowEl.sled, x + 5, lift(), a.dir < 0);
+          if ((x + 60 - a.bump) * a.dir >= 0) {   // off the top of the drift
+            a.vy = 300; a.sv = a.v; a.sx = x + 5;
+            snow.burst(a.bump, 18, { n: 26, up: 200, spread: 120, dir: a.dir, cloud: 0.7, size: 0.8 });
+            to('jump', 'fly'); quip('Wheee!', 1200);
+          }
+        } else {
+          if (a.sv > 5) {
+            a.sx += a.dir * a.sv * dt; a.sv *= Math.exp(-1.4 * dt);
+            putEl(snowEl.sled, a.sx, snow.depthAt(a.sx + 55) * 0.85, a.dir < 0);
+          }
+          if (a.phase === 'jump') {
+            a.vy -= 1100 * dt; y += a.vy * dt; x = Math.min(max, Math.max(0, x + a.dir * a.v * 0.8 * dt));
+            if (y <= 0 && a.vy < 0) {
+              y = 0; squash(500, now);
+              snow.burst(x + 60, 0, { n: 34, up: 230, spread: 170, cloud: 1.1 });
+              to('down', 'slip'); quip(pick(['Oof!', 'Again! Again!', 'Nailed it. Sort of.']), 1600);
+            }
+          } else if (a.phase === 'down') { if (s > 1.3) to('laugh', 'laugh'); }
+          else if (a.phase === 'laugh' && s > 1.4) endActivity(now);
+        }
+        return;
+      }
+      case 'skate': {   // a strip of ice: he glides up and down it, spins, and slips onto his bottom
+        if (a.phase === 'start') {
+          const c = Math.min(W - 170, Math.max(170, cx + a.dir * 90));
+          a.L = c - 150; a.R = c + 150; a.c = c; a.legs = 0; a.goal = a.dir > 0 ? a.R - 25 : a.L + 25;
+          snowEl.ice.style.width = '300px'; putEl(snowEl.ice, a.L);
+          to('glide', 'skate');
+        } else if (a.phase === 'glide' || a.phase === 'glide2') {
+          const goal = a.goal - 60, before = x;
+          x = approach(x, goal, (a.phase === 'glide' ? 140 : 110) * dt); if (x !== before) facingLeft = x < before;
+          if (a.phase === 'glide2') { if (s > 1.0) { to('slip', 'slip'); quip(pick(['Whoa—!', 'Ice is slippery. Who knew?', 'Ow!']), 1600); } }
+          else if (x === goal) {
+            a.legs++;
+            if (a.legs >= 2) to('spin', 'spin');
+            else a.goal = a.goal > a.c ? a.L + 25 : a.R - 25;
+          }
+        } else if (a.phase === 'spin') { if (s > 1.7) { a.goal = a.goal > a.c ? a.L + 25 : a.R - 25; to('glide2', 'skate'); } }
+        else if (a.phase === 'slip') { if (s > 1.5) to('laugh', 'laugh'); }
+        else if (a.phase === 'laugh' && s > 1.3) endActivity(now);
+        return;
+      }
+    }
+  }
+
+  /** Clears away what a Christmas activity left out. finished: it ran to the end (so the snowman stays). */
+  function tidySnow(a, finished) {
+    if (!XMAS_ACTS.has(a.kind)) return;
+    dropEl(snowEl.ice); dropEl(snowEl.sled);
+    if (a.b) snow.drop(a.b);
+    snow.shed();
+    if (a.kind === 'snowman' && !finished) snow.man = null;
+    if (!snowman) snow.melt(a.kind === 'snowman' && !finished ? 2 : 6);   // the snow he played in melts (or stays with the snowman)
+  }
+
+  /** The snowman stands for a couple of minutes, then slowly melts away, and the snow round it. */
+  function stepSnowman(now) {
+    if (!snowman) return;
+    const age = (now - snowman.built) / 1000;
+    if (age < 150 || !snow.man) return;
+    const p = Math.min(1, (age - 150) / 25);
+    if (!snowman.melting) { snowman.melting = true; snow.melt(25); }
+    snow.man.melt = p * 0.9; snow.man.alpha = 1 - Math.max(0, p - 0.75) / 0.25;
+    if (p >= 1) { snowman = null; snow.man = null; }
+  }
+
+  /** The rope he was grabbed off is still there for a few seconds: let go of him next to it and he catches it. */
+  function tryCatch(now) {
+    const r = spareRope, H = stage.clientHeight;
+    if (r.noCatch || now > r.until || !fancy() || !animOn('catch')) return false;
+    if (Math.abs(x + 57 - r.x) > 30 || y < 25 || y + HANDS_UP > H - 10 || H - (y + HANDS_UP) > r.len) return false;
+    flying = false; gentle = false; vx = vy = 0; hardest = 0; tilt = tiltV = 0;
+    x = r.x - 57; spareRope = null;
+    activity = { kind: 'ropeplay', phase: 'caught', t0: now, state: 'hang', rx: r.x, len: r.len, caught: true, dir: 1 };
+    setAnim('idle', true); paint();
+    quip(pick(['Got it!', 'Phew!', 'Nice catch, me.']), 1400);
+    return true;
+  }
+
+  function stepBall(dt) {
+    const b = ballObj;
+    if (!b && ballSnow) {   // gone: the snowball, and the snow melts (unless a snowman stands in it)
+      snow.drop(ballSnow); ballSnow = null;
+      if (!snowman) snow.melt(6);
+    }
+    if (!b) { ballEl.hidden = true; return; }
+    const W = area().width, before = b.x;
+    b.x += b.vx * dt;
+    if (!b.out) {
+      b.vx *= Math.exp(-1.1 * dt); if (Math.abs(b.vx) < 5) b.vx = 0;
+      if ((b.x < 110 && b.vx < 0) || (b.x > W - 110 && b.vx > 0)) b.vx = -b.vx * 0.6;   // keeps clear of the edges
+    } else if (b.x < -40 || b.x > W + 40) { ballObj = null; ballEl.hidden = true; return; }
+    b.rot += (b.vx * dt / 11) * 57.3;
+    if (ballSnow) {
+      const sb = ballSnow, lead = (p) => p + Math.sign(b.vx) * sb.r * 0.35;
+      if (sb.r < 17 && b.vx) sb.r = Math.min(17, Math.sqrt(sb.r * sb.r + 0.12 * snow.take(lead(before), lead(b.x), 0.5)));
+      sb.rot += (b.x - before) / sb.r; sb.x = b.x; sb.y = sb.r - 1 + snow.depthAt(b.x) * 0.4;
+      ballEl.hidden = true;
+      return;
+    }
+    ballEl.hidden = false;
+    ballEl.style.transform = `translateX(${(b.x - 11).toFixed(1)}px) rotate(${b.rot.toFixed(1)}deg)`;
+  }
+
+  function launchPlane(dir) {
+    paperPlane = { x: x + 60 + dir * 30, y: y + 95, vx: dir * 300, vy: 190, dir, landed: 0 };
+  }
+  function stepPlane(now, dt) {
+    const p = paperPlane;
+    if (!p) { planeEl.toggleAttribute('hidden', true); return; }
+    const W = area().width;
+    if (!p.landed) {
+      p.vy = Math.max(-60, p.vy - 320 * dt); p.vx *= Math.exp(-0.15 * dt);
+      p.x += p.vx * dt; p.y += p.vy * dt + Math.sin(now / 160) * 0.4;
+      if (p.y <= 3) { p.y = 3; p.landed = now; }
+    } else { p.x += p.vx * dt; p.vx *= Math.exp(-6 * dt); }
+    if (p.x < -40 || p.x > W + 40 || (p.landed && now - p.landed > 1600)) { paperPlane = null; planeEl.toggleAttribute('hidden', true); return; }
+    const tilt = p.landed ? 0 : -Math.atan2(p.vy, Math.abs(p.vx)) * 57.3;
+    planeEl.toggleAttribute('hidden', false);
+    planeEl.style.opacity = p.landed ? String(Math.max(0, 1 - (now - p.landed) / 1600)) : '1';
+    planeEl.style.transform = `translate(${(p.x - 21).toFixed(1)}px, ${(-p.y).toFixed(1)}px) scaleX(${p.dir}) rotate(${tilt.toFixed(1)}deg)`;
   }
 
   function stepStroll(dt) {
@@ -370,6 +969,8 @@
   }
 
   function frame(now) {
+    // Next frame first: a mistake in one step must never freeze him for good.
+    requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     const moved = present && physics(dt, now);
@@ -378,12 +979,17 @@
       if (held || flying) abortMotion();             // picked up on the way in or out
       else {
         if (entrance) stepEntrance(now, dt);
-        else if (exiting) stepExit(now);
+        else if (exiting) stepExit(now, dt);
         if (stroll) stepStroll(dt);
       }
     }
+    if (present && activity && !held && !flying) {
+      if (activityOver()) stopActivity(now); else stepActivity(now, dt);
+    }
+    stepBall(dt); stepPlane(now, dt); stepSnowman(now); snow.draw(now, dt);
+    if (spareRope) drawSpare(now);
     if (act && bubble.hidden && !entrance && !oneShot) act = null;   // the reminder's message has gone
-    if (settings.stay && present && mode === 'ambient' && bubble.hidden && !held && !flying && !stunned && !entrance && !exiting && !stroll) {   // wandering only in stay mode
+    if (settings.stay && present && mode === 'ambient' && bubble.hidden && !held && !flying && !stunned && !entrance && !exiting && !stroll && !activity) {   // wandering only in stay mode
       if (targetX !== null) {
         const step = speed * dt, gap = targetX - x;
         if (Math.abs(gap) <= step) { x = targetX; targetX = null; setAnim('idle'); nextDecision = now + 1500 + Math.random() * 5000; }
@@ -392,7 +998,6 @@
       } else if (now > nextDecision) decide(now);
     }
     syncBen(now, updateMouth());
-    requestAnimationFrame(frame);
   }
 
   // ---------------------------------------------------------------- speech bubble
@@ -823,7 +1428,7 @@
   async function talk() {
     if (capturing) { endCapture(); return; }      // the talk hotkey during a session ends it
     if (dictating) stopDictation('');
-    arrive();
+    arrive(connected ? callWay() : 'rise');
     if (!connected) { say("I'm not connected to my server yet.", 4000); leaveSoon(5000); return; }
     if (mode === 'listen' && !followUp) { resetVad(); youText = replyText = ''; render(); setMode('ambient'); leaveSoon(800); return; }
     interrupt(); followUp = false;
@@ -895,6 +1500,16 @@
   }
 
   /** "Stay on screen", as stored on the server (voice, the settings page, the tray menu or Claude changed it). */
+  /** Which animations are switched off. One that is playing now and was just switched off stops. */
+  function setAnimations(off, christmas) {
+    animOff = new Set(Array.isArray(off) ? off : []);
+    if (typeof christmas === 'string') christmasMode = christmas;
+    outfitAt = 0;
+    if (activity && !activity.caught && (!animOn(activity.kind) || (XMAS_ACTS.has(activity.kind) && !xmas()))) stopActivity(performance.now());
+    if (snowman && (!xmas() || !animOn('snowman'))) { snowman = null; snow.man = null; snow.melt(2); }
+    if (spareRope && !animOn('catch')) spareRope.noCatch = true;
+  }
+
   function setStay(on) {
     shell && shell.stay && shell.stay(on);   // so the tray menu's tick matches
     if (settings.stay === on) return;
@@ -906,7 +1521,9 @@
   /** A reminder, nudge or briefing. How he comes up and what he holds depend on its kind; when he has to be
       discreet (silent mode, a call, a meeting) he only peeks in from the edge of the screen. */
   function onNotify(m) {
-    const how = silent || quiet() ? 'peek' : ENTRANCE_FOR[m.kind] || 'rise';
+    let how = silent || quiet() ? 'peek' : ENTRANCE_FOR[m.kind] || (animOn('abseil') && Math.random() < 0.3 ? 'abseil' : 'rise');
+    // December: the sleigh brings him for the briefing and meeting follow-ups, and now and then for other messages
+    if (xmasOn('sleigh') && (how === 'umbrella' || (how === 'rise' && Math.random() < 0.2))) how = 'sleigh';
     arrive(how);
     startAct(m.kind);
     youText = ''; replyText = m.body; render(); turnDone = true;
@@ -947,6 +1564,7 @@
           if (m.stay === null || m.stay === undefined) {   // the server has never stored it: hand over the old local value
             if (settings.stay) ws.send(JSON.stringify({ type: 'stay_set', on: true }));
           } else setStay(!!m.stay);
+          setAnimations(m.animations_off, m.christmas);
           ws.send(JSON.stringify({ type: 'client', host: !!(shell && shell.hostCall) }));
           if (settings.handsfree) ensureMic();
           if (!m.voice) { arrive(); say('My voice service is offline, so I can only type for now.', 6000); leaveSoon(7000); }
@@ -978,6 +1596,9 @@
           break;
         case 'stay':   // "stay on screen" / "turn off stay on screen", said or typed
           setStay(!!m.on);
+          break;
+        case 'animations':   // switched on the settings page
+          setAnimations(m.off, m.christmas);
           break;
         case 'meeting_quiet':   // a calendar meeting started or ended
           inMeeting = !!m.on;
@@ -1112,10 +1733,14 @@
   function endLifting() { if (!lifting) return; lifting = false; clearTimeout(liftTimer); place(); paint(); }
 
   /** A one-liner in the bubble, only when it is not showing anything else. */
-  function quip(text, ms) { if (bubble.hidden && typeForm.hidden) say(text, ms); }
+  let lastQuip = '';
+  function quip(text, ms) { if (bubble.hidden && typeForm.hidden) { lastQuip = text; say(text, ms); } }
 
   function pickUp() {
-    held = true; flying = false; stunned = false; samples = []; targetX = null; tiltV = 0;
+    const now = performance.now(), wasRope = ropeShown() && !(spareRope && spareRope.noCatch) ? { x: ropeX, len: ropeLen } : null;
+    held = true; flying = false; stunned = false; samples = []; targetX = null; tiltV = 0; gentle = false;
+    stopActivity(now);
+    if (wasRope && fancy()) spareRope = { ...wasRope, until: now + 5000, noCatch: false };   // let go next to it: he grabs it
     clearTimeout(clickTimer); clearTimeout(leaveTimer); clearTimeout(dizzyTimer);
     setLift(true); setAnim('held', true);
     if (Math.random() < 0.6) quip(pick(['Whoa!', 'Hey!', 'Put me down!', 'Where are we going?']), 1200);
@@ -1140,8 +1765,16 @@
   function squash(impact, now) { squashAt = now; squashAmt = Math.min(0.32, impact / 5000); }
 
   function land() {
-    flying = false; vx = vy = 0; setLift(false);
-    if (hardest > DIZZY_IMPACT) {
+    flying = false; vx = vy = 0;
+    if (!spareRope) setLift(false);
+    const meant = gentle; gentle = false;
+    if (hardest > DIZZY_IMPACT && !meant && xmasOn('snowland')) {
+      // December: he lands in a puff of powder snow, sits there dazed, then shakes it off
+      stunned = true; setAnim('dizzy', true);
+      snow.burst(x + 60, 0, { n: 42, up: 260, spread: 190, cloud: 1.4 });
+      quip(pick(['Oof… soft landing.', 'Pfff, snow!', 'Brrr!', 'Everything is spinning…']), 2200);
+      dizzyTimer = setTimeout(recover, 2600);
+    } else if (hardest > DIZZY_IMPACT && !meant) {
       stunned = true; setAnim('dizzy', true);
       quip(pick(['Oof…', 'Ow, my head…', 'Everything is spinning…', 'Again! …No, wait.']), 2200);
       dizzyTimer = setTimeout(recover, 2600);
@@ -1171,6 +1804,7 @@
     }
     if (!flying) { if (tilt || tiltV) swingTo(0, dt); return false; }
     vy -= GRAVITY * dt; x += vx * dt; y += vy * dt;
+    if (spareRope && tryCatch(now)) return true;
     // Onto other screens. Going up he passes behind the upper screen's taskbar once his middle crosses the edge;
     // if the throw runs out before he clears it, he falls back to the screen his feet are over.
     const other = (s) => (s && s.id !== homeId ? s : null);
@@ -1257,7 +1891,9 @@
     clearTimeout(clickTimer);
     if (drinkUp()) return;                         // holding out the water: a click means "done, I drank it"
     // poked while busy with his own thing (sitting, napping, wandering, coding): he jumps, then listens
-    if ((mode === 'ambient' || mode === 'sleep') && ['sit', 'sleep', 'type', 'walk', 'run'].includes(anim)) {
+    const calm = activity && (['read', 'doze', 'dance', 'jacks', 'ball', 'plane'].includes(activity.kind) || XMAS_ACTS.has(activity.kind));
+    if ((mode === 'ambient' || mode === 'sleep') && (calm || ['sit', 'sleep', 'type', 'walk', 'run'].includes(anim))) {
+      if (activity) stopActivity(performance.now());
       targetX = null; setAnim('idle'); play('startle', 750);
       quip(pick(['Whoa! Oh, hi!', 'Huh? I\'m up!', 'You scared me!']), 1500);
     }
@@ -1320,6 +1956,11 @@
     sendText, talk, dismiss, setStay, toggleSilent, arrive, setAnim, toggleDictation, toggleCapture, setMode, feed: onBlock,
     // e.g. __pet.notify({ kind: 'water', title: 'Drink water', body: 'Time for some water.' }) to try an entrance and pose
     notify: (m) => onNotify({ title: '', body: '', has_audio: false, ...m }), leave, play, drinkUp,
-    motion: () => ({ entrance: entrance && entrance.kind, exiting: exiting && exiting.kind, act: act && act.state, oneShot: oneShot && oneShot.state, ben: window.ben3d && window.ben3d.state, lifted }),
+    motion: () => ({ animOff: [...animOff], entrance: entrance && entrance.kind, exiting: exiting && exiting.kind, act: act && act.state, oneShot: oneShot && oneShot.state, ben: window.ben3d && window.ben3d.state, lifted,
+      activity: activity && `${activity.kind}:${activity.phase}`, spareRope: !!spareRope, anim }),
+    activity: (kind) => { stopActivity(performance.now()); startActivity(kind, performance.now()); return !!activity; },
+    // e.g. __pet.christmas('on') to try the Christmas theme outside December
+    christmas: (mode) => { setAnimations([...animOff], mode); return xmas(); },
+    snowman: () => snowman && { ...snowman },
   };
 })();

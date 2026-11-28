@@ -28,7 +28,32 @@ DEFAULTS = {
     "silent_mode": os.getenv("PET_SILENT_MODE", "off"),
     "office_days": os.getenv("PET_OFFICE_DAYS", "mon,tue,wed,thu,fri"),
     "stay_on_screen": os.getenv("PET_STAY_ON_SCREEN", "off"),
+    # The desktop pet's animations, each on or off (the pets are told at once when one changes).
+    "anim_rope_enabled": "on",
+    "anim_ball_enabled": "on",
+    "anim_read_enabled": "on",
+    "anim_exercise_enabled": "on",
+    "anim_plane_enabled": "on",
+    "anim_doze_enabled": "on",
+    "anim_abseil_enabled": "on",
+    "anim_climbout_enabled": "on",
+    "anim_catch_enabled": "on",
+    "anim_callrope_enabled": "on",
+    # Christmas: auto (all of December), on or off, and each Christmas animation on or off.
+    "christmas_theme": os.getenv("PET_CHRISTMAS_THEME", "auto"),
+    "anim_outfit_enabled": "on",
+    "anim_snowman_enabled": "on",
+    "anim_snowball_enabled": "on",
+    "anim_cocoa_enabled": "on",
+    "anim_sled_enabled": "on",
+    "anim_skate_enabled": "on",
+    "anim_sleigh_enabled": "on",
+    "anim_snowexit_enabled": "on",
+    "anim_snowland_enabled": "on",
 }
+CHRISTMAS_MODES = ("auto", "on", "off")
+# The animation settings, by the name the pet page uses for each.
+ANIMATIONS = {key[5:-8]: key for key in DEFAULTS if key.startswith("anim_")}
 DESCRIPTIONS = {
     "briefing_enabled": "morning briefing on or off",
     "briefing_time": "time of the morning briefing, HH:MM",
@@ -55,6 +80,27 @@ DESCRIPTIONS = {
                    "comma-separated, for example mon,wed,thu",
     "stay_on_screen": "on: the pet stays on the screen all the time; off: it comes up only when called or when it "
                       "has something to say, and hides again when done",
+    "anim_rope_enabled": "pet animation: climbing a rope that drops from the top of the screen, on or off",
+    "anim_ball_enabled": "pet animation: kicking a beach ball along the taskbar, on or off",
+    "anim_read_enabled": "pet animation: reading a book on the taskbar, on or off",
+    "anim_exercise_enabled": "pet animation: jumping jacks and a little dance, on or off",
+    "anim_plane_enabled": "pet animation: folding and throwing a paper plane, on or off",
+    "anim_doze_enabled": "pet animation: dozing off at night with z z z, on or off",
+    "anim_abseil_enabled": "pet animation: abseiling down a rope when he comes up for a message, on or off",
+    "anim_climbout_enabled": "pet animation: climbing a rope out of the top of the screen when he leaves, on or off",
+    "anim_catch_enabled": "pet animation: catching the rope when let go of next to it, on or off",
+    "anim_callrope_enabled": "pet animation: when called, now and then coming down a rope from the top of the screen, "
+                             "hanging there asking \"What?\", then jumping down, on or off",
+    "christmas_theme": "the pet's Christmas theme: auto (all of December), on (always) or off",
+    "anim_outfit_enabled": "Christmas: a felt Santa hat, a knitted scarf and knitted mittens, on or off",
+    "anim_snowman_enabled": "Christmas animation: building a snowman in the bottom-left corner, on or off",
+    "anim_snowball_enabled": "Christmas animation: a snowball fight, on or off",
+    "anim_cocoa_enabled": "Christmas animation: sitting with a mug of hot cocoa, on or off",
+    "anim_sled_enabled": "Christmas animation: sledding along the taskbar, on or off",
+    "anim_skate_enabled": "Christmas animation: ice skating, on or off",
+    "anim_sleigh_enabled": "Christmas entrance: a sleigh flies over and he parachutes down, on or off",
+    "anim_snowexit_enabled": "Christmas exit: diving into the snow below the screen or riding off on a sled, on or off",
+    "anim_snowland_enabled": "Christmas: a hard landing throws up a puff of powder snow, on or off",
 }
 
 
@@ -90,6 +136,10 @@ def put(key: str, value: str) -> str:
         if not days or any(d not in WEEKDAYS for d in days):
             raise ValueError("List weekdays like mon,wed,thu.")
         value = ",".join(d for d in WEEKDAYS if d in days)
+    elif key == "christmas_theme":
+        value = value.lower()
+        if value not in CHRISTMAS_MODES:
+            raise ValueError("Use auto (all of December), on or off.")
     elif key.endswith("_enabled") or key == "stay_on_screen":
         if value.lower() not in ("on", "off"):
             raise ValueError("Use on or off.")
@@ -116,6 +166,22 @@ def minutes(key: str) -> int:
 
 def enabled(key: str) -> bool:
     return get(key) == "on"
+
+
+def animations_off() -> list[str]:
+    """The pet animations switched off, by the pet page's names (rope, ball, read, ...)."""
+    return [name for name, key in ANIMATIONS.items() if not enabled(key)]
+
+
+def christmas_now(at: datetime | None = None) -> bool:
+    """Whether the Christmas theme is showing: always, never, or (auto) all of December."""
+    mode = get("christmas_theme")
+    return mode == "on" or (mode == "auto" and (at or config.now()).month == 12)
+
+
+def is_animation_setting(key: str) -> bool:
+    """A setting the pets need to hear about at once (an animation switch or the Christmas theme)."""
+    return key in ANIMATIONS.values() or key == "christmas_theme"
 
 
 def in_quiet_hours(at: datetime | None = None) -> bool:

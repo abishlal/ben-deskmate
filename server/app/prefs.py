@@ -79,7 +79,8 @@ DESCRIPTIONS = {
     "office_days": "the weekdays the user works from the office, for silent_mode office_days, "
                    "comma-separated, for example mon,wed,thu",
     "stay_on_screen": "on: the pet stays on the screen all the time; off: it comes up only when called or when it "
-                      "has something to say, and hides again when done",
+                      "has something to say, and hides again when done. Set it off when the user asks you to hide, "
+                      "get down or stay away from the screen",
     "anim_rope_enabled": "pet animation: climbing a rope that drops from the top of the screen, on or off",
     "anim_ball_enabled": "pet animation: kicking a beach ball along the taskbar, on or off",
     "anim_read_enabled": "pet animation: reading a book on the taskbar, on or off",

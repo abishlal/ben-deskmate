@@ -116,9 +116,11 @@ async def main_check() -> None:
         False: ["Turn off stay on screen.", "turn off stay on screen", "stay on screen off", "Switch stay on screen off",
                 "disable stay on screen", "don't stay on screen", "stop staying on screen", "only come when I call you",
                 "hide when you're done", "Turn away from screen.", "Hey Jarvis, turn away from the screen",
-                "go away from the screen please", "get off the screen", "leave the screen"],
+                "go away from the screen please", "get off the screen", "leave the screen",
+                "stay away from the screen.", "keep away from my screen"],
         None: ["what is stay on screen", "stay silent", "turn off silent mode", "remind me to stay focused",
-               "is stay on screen on", "why did you turn away from the screen", "turn away"],
+               "is stay on screen on", "why did you turn away from the screen", "turn away",
+               "turn off stay away from screen", "Get down!"],
     }
     for want, texts in stay.items():
         for text in texts:

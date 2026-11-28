@@ -336,7 +336,7 @@ _STAY_OFF = re.compile(
     rf"(?:don'?t|do\W+not|stop)\W+{_STAY_PHRASE}|"
     r"(?:only\W+)?come\W+(?:up\W+)?only\W+when\W+(?:i\W+)?call(?:ed)?(?:\W+you)?|only\W+come\W+when\W+(?:i\W+)?call(?:ed)?(?:\W+you)?|"
     r"(?:hide|go\W+away)\W+when\W+(?:you(?:'re|\W+are)\W+)?(?:done|finished)|"
-    r"(?:turn|go|move|get|step)\W+away\W+from\W+(?:the\W+|my\W+)?screen|(?:leave|get\W+off)\W+(?:the\W+|my\W+)?screen"
+    r"(?:turn|go|move|get|step|stay|keep)\W+away\W+from\W+(?:the\W+|my\W+)?screen|(?:leave|get\W+off)\W+(?:the\W+|my\W+)?screen"
     r")(?:\W+(?:now|please))?\W*$", re.IGNORECASE)
 _STAY_ON = re.compile(
     r"^\W*(?:(?:ok(?:ay)?|please|hey|jarvis|ben)\W+)*(?:"

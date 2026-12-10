@@ -3,8 +3,9 @@
 # time, which saves starting PowerShell (about a second) for every call.
 #
 # Scope is deliberately narrow: task items, OneNote pages, and the calendar (read events, add a personal
-# appointment). It never opens mail or contacts, never sends anything, never adds attendees, and refuses to
-# change or delete any Outlook item that is not a task.
+# appointment, look up rooms, and fill in a meeting invite). It never opens mail or contacts and never sends
+# anything: a meeting invite is only opened in an Outlook window for you to check and send yourself. It refuses
+# to change or delete any Outlook item that is not a task.
 #
 # Usage:  powershell -NoProfile -File bridge.ps1 -Op <operation>     (arguments as JSON on standard input)
 #         powershell -NoProfile -File bridge.ps1 -Op serve           (one {"op":..,"args":..} JSON line in, one reply line out)
@@ -15,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)    # the shell sends UTF-8; the console default would garble it
 $olTaskItem = 3; $olFolderTasks = 13; $olTaskClass = 48
 $olAppointmentItem = 1; $olFolderCalendar = 9; $olAppointmentClass = 26
+$olMeeting = 1; $olRequired = 1; $olOptional = 2; $olResource = 3
 $NoDate = [datetime]'4501-01-01'
 
 function Out-Result($data) { $script:Reply = @{ ok = $true; data = $data } | ConvertTo-Json -Depth 6 -Compress }
@@ -118,6 +120,48 @@ function Format-Event($e) {
         organizer = if ($e.MeetingStatus -ne 0) { [string]$e.Organizer } else { '' }
         busy = @('free', 'tentative', 'busy', 'out of office', 'working elsewhere')[[int]$e.BusyStatus]
     }
+}
+
+function Get-When($s) { [datetime]::Parse([string]$s, [Globalization.CultureInfo]::InvariantCulture) }
+
+function Get-Email($entry) {
+    # Exchange users and rooms carry their SMTP address on the Exchange object; others have it as Address.
+    try { $x = $entry.GetExchangeUser(); if ($x -and $x.PrimarySmtpAddress) { return [string]$x.PrimarySmtpAddress } } catch {}
+    return [string]$entry.Address
+}
+
+function Test-Free($entry, [datetime]$from, [datetime]$to) {
+    # 'free', 'tentative', 'busy', 'out of office' or 'working elsewhere' for the worst 30 minutes in the window,
+    # or $null when the free/busy data cannot be read (no permission, or not an Exchange address).
+    try { $fb = [string]$entry.GetFreeBusy($from.Date, 30, $true) } catch { return $null }
+    if (-not $fb) { return $null }
+    $rank = @{ 0 = 0; 4 = 1; 1 = 2; 2 = 3; 3 = 4 }          # free < elsewhere < tentative < busy < away
+    $worst = 0
+    for ($t = $from; $t -lt $to; $t = $t.AddMinutes(30)) {
+        $i = [int][Math]::Floor(($t - $from.Date).TotalMinutes / 30)
+        if ($i -ge $fb.Length) { return $null }
+        $c = [int][string]$fb[$i]
+        if ($rank[$c] -gt $rank[$worst]) { $worst = $c }
+    }
+    return @('free', 'tentative', 'busy', 'out of office', 'working elsewhere')[$worst]
+}
+
+function Get-Gal($ns) {
+    # Names and IDs of everyone in the global address book, kept for an hour: reading it all takes a while.
+    if ($script:Gal -and ((Get-Date) - $script:GalAt).TotalMinutes -lt 60) { return $script:Gal }
+    $list = New-Object Collections.ArrayList
+    foreach ($e in $ns.GetGlobalAddressList().AddressEntries) {
+        $null = $list.Add([pscustomobject]@{ name = [string]$e.Name; key = ([string]$e.Name).ToLowerInvariant(); id = [string]$e.ID; type = [int]$e.AddressEntryUserType })
+    }
+    $script:Gal = $list; $script:GalAt = Get-Date
+    return $list
+}
+
+function Get-RoomEntries($ns) {
+    # The organisation's room list ("All Rooms" in Exchange); a small list, unlike the whole address book.
+    $lists = @($ns.AddressLists | Where-Object { $_.Name -match 'room' })
+    if (-not $lists.Count) { throw 'Outlook has no room list in its address book (usually called "All Rooms").' }
+    foreach ($l in $lists) { foreach ($e in $l.AddressEntries) { $e } }
 }
 
 # ---------------------------------------------------------------- OneNote
@@ -564,7 +608,7 @@ function Invoke-Op([string]$Op, $a) {
             Out-Result @($events)
         }
         'calendar_add' {
-            # A personal appointment only: no attendees are added and nothing is ever sent.
+            # A personal appointment only: no attendees are added and nothing is ever sent (see calendar_invite).
             $ns = Get-Mapi
             $e = $script:Outlook.CreateItem($olAppointmentItem)
             $e.Subject = [string]$a.title
@@ -575,6 +619,93 @@ function Invoke-Op([string]$Op, $a) {
             $e.ReminderSet = $true; $e.ReminderMinutesBeforeStart = 10
             $e.Save()
             Out-Result (Format-Event $e)
+        }
+        'calendar_rooms' {
+            # Read-only: rooms whose name matches, each with whether it is free for the given time (when given).
+            $ns = Get-Mapi
+            $query = if ($a.PSObject.Properties['query']) { ([string]$a.query).Trim() } else { '' }
+            $from = if ($a.PSObject.Properties['start'] -and $a.start) { Get-When $a.start } else { $null }
+            $to = if ($a.PSObject.Properties['end'] -and $a.end) { Get-When $a.end } else { $null }
+            $rooms = New-Object Collections.ArrayList
+            foreach ($r in Get-RoomEntries $ns) {
+                if ($query -and $r.Name -notlike "*$query*") { continue }
+                $room = @{ name = [string]$r.Name; email = Get-Email $r }
+                if ($from -and $to) { $room.free = Test-Free $r $from $to }
+                $null = $rooms.Add($room)
+                if ($rooms.Count -ge 40) { break }
+            }
+            Out-Result @($rooms)
+        }
+        'people_find' {
+            # Read-only: address-book entries whose name has every word of the query at the start of a word
+            # ("priya r" finds "Priya Raman"), people before groups, with job title and department to tell them apart.
+            $ns = Get-Mapi
+            $words = @(([string]$a.query).ToLowerInvariant() -split '[\s.,]+' | Where-Object { $_ })
+            if (-not $words.Count) { throw 'Give a name to look for.' }
+            $hits = @(Get-Gal $ns | Where-Object { $k = $_.key; -not ($words | Where-Object { $k -notmatch ('(^|[\s._\-(])' + [regex]::Escape($_)) }) })
+            $kinds = @{ 0 = 'person'; 5 = 'person'; 1 = 'group'; 4 = 'group' }
+            $sorted = $hits | Sort-Object { if ($kinds[$_.type] -eq 'person') { 0 } else { 1 } }, { -not $_.key.StartsWith($words[0]) }, name
+            $out = New-Object Collections.ArrayList
+            foreach ($h in $sorted | Select-Object -First 8) {
+                $e = $ns.GetAddressEntryFromID($h.id)
+                $row = @{ name = $h.name; email = Get-Email $e; kind = if ($kinds.ContainsKey($h.type)) { $kinds[$h.type] } else { 'other' } }
+                try { $x = $e.GetExchangeUser(); if ($x) { $row.title = [string]$x.JobTitle; $row.department = [string]$x.Department } } catch {}
+                $null = $out.Add($row)
+            }
+            Out-Result @{ total = $hits.Count; matches = @($out) }
+        }
+        'calendar_freebusy' {
+            # Read-only: free/busy of you and the named people, from the start date at midnight, one character per
+            # 30 minutes (0 free, 1 tentative, 2 busy, 3 out of office, 4 working elsewhere); 'days' days of it.
+            $ns = Get-Mapi
+            $day = (Get-When $a.start).Date
+            $len = [int]$a.days * 48
+            $out = New-Object Collections.ArrayList; $unresolved = New-Object Collections.ArrayList
+            $entries = @(@{ query = 'me'; entry = $ns.CurrentUser.AddressEntry })
+            foreach ($p in @($a.people)) {
+                if (-not ([string]$p).Trim()) { continue }
+                $r = $ns.CreateRecipient(([string]$p).Trim())
+                if ($r.Resolve()) { $entries += @{ query = [string]$p; entry = $r.AddressEntry } } else { $null = $unresolved.Add([string]$p) }
+            }
+            foreach ($x in $entries) {
+                $fb = $null
+                try { $fb = [string]$x.entry.GetFreeBusy($day, 30, $true) } catch {}
+                if ($fb -and $fb.Length -gt $len) { $fb = $fb.Substring(0, $len) }
+                $null = $out.Add(@{ query = $x.query; name = [string]$x.entry.Name; email = Get-Email $x.entry; freebusy = $fb })
+            }
+            Out-Result @{ day = Iso $day; people = @($out); unresolved = @($unresolved) }
+        }
+        'calendar_invite' {
+            # Fills in a meeting invite (attendees, room, time) and opens it in an Outlook window. It is NEVER sent
+            # here: you check it and press Send yourself, or close it to drop it.
+            $ns = Get-Mapi
+            $from = Get-When $a.start; $to = Get-When $a.end
+            $e = $script:Outlook.CreateItem($olAppointmentItem)
+            $e.MeetingStatus = $olMeeting
+            $e.Subject = [string]$a.title
+            $e.Start = $from; $e.End = $to
+            if ($a.PSObject.Properties['details'] -and $a.details) { $e.Body = [string]$a.details }
+            $e.ReminderSet = $true; $e.ReminderMinutesBeforeStart = 10
+            $people = New-Object Collections.ArrayList; $unresolved = New-Object Collections.ArrayList
+            $add = {
+                param([string]$who, [int]$type)
+                if (-not $who.Trim()) { return }
+                $rcp = $e.Recipients.Add($who.Trim()); $rcp.Type = $type
+                if ($rcp.Resolve()) {
+                    $person = @{ query = $who; name = [string]$rcp.Name; email = Get-Email $rcp.AddressEntry
+                                 role = @{ 1 = 'required'; 2 = 'optional'; 3 = 'room' }[$type] }
+                    $person.free = Test-Free $rcp.AddressEntry $from $to
+                    $null = $people.Add($person)
+                    if ($type -eq $olResource) { $e.Location = [string]$rcp.Name }
+                } else { $null = $unresolved.Add($who) }    # left in the invite, underlined, for you to fix
+            }
+            foreach ($p in @($a.required)) { if ($p) { & $add ([string]$p) $olRequired } }
+            foreach ($p in @($a.optional)) { if ($p) { & $add ([string]$p) $olOptional } }
+            if ($a.PSObject.Properties['room'] -and $a.room) { & $add ([string]$a.room) $olResource }
+            $e.Display($false)
+            try { $e.GetInspector.Activate() } catch {}
+            Out-Result @{ title = [string]$a.title; start = Iso $from; end = Iso $to; location = [string]$e.Location
+                          attendees = @($people); unresolved = @($unresolved) }
         }
         'note_append' {
             # Adds to the page's text (at the end, or with "under" at the end of that heading's part); never replaces it.

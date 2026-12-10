@@ -28,7 +28,7 @@ log = logging.getLogger("voice")
 
 MODELS = Path(os.getenv("VOICE_MODEL_DIR", "/models"))
 STT_MODEL = os.getenv("STT_MODEL", "small.en")
-TTS_VOICE = os.getenv("TTS_VOICE", "en_US-amy-medium")
+TTS_VOICE = os.getenv("TTS_VOICE", "en_US-ryan-medium")
 THREADS = int(os.getenv("VOICE_THREADS", "6"))
 STT_HINT = os.getenv("STT_HINT", "")
 WAKE_MODEL = os.getenv("WAKE_MODEL", "hey_jarvis")

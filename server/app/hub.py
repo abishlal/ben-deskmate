@@ -73,7 +73,7 @@ async def send(ws: WebSocket, message: dict, audio: bytes | None = None) -> bool
 
 HOST_OPS = {"status", "tasks_list", "tasks_done", "task_add", "task_update", "task_delete",
             "notes_search", "note_read", "note_create", "note_append", "note_delete", "note_sections", "note_section_ensure",
-            "calendar_list", "calendar_add"}
+            "calendar_list", "calendar_add", "calendar_rooms", "calendar_invite", "calendar_freebusy", "people_find"}
 hosts: set[WebSocket] = set()
 host_caps: dict[str, bool] = {}
 _pending: dict[str, asyncio.Future] = {}
@@ -81,7 +81,7 @@ host_health: dict[str, dict] = {}  # per app: the last call's outcome, for the s
 
 
 def _app_of(op: str) -> str:
-    return "onenote" if op.startswith("note") else "calendar" if op.startswith("calendar") else         "outlook_tasks" if op.startswith("task") else "bridge"
+    return "onenote" if op.startswith("note") else "calendar" if op.startswith(("calendar", "people")) else         "outlook_tasks" if op.startswith("task") else "bridge"
 
 
 def _record(op: str, ok: bool, error: str = "", started: float | None = None) -> None:

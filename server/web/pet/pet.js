@@ -42,6 +42,7 @@
 
   // ---------------------------------------------------------------- presence, animation and movement
   let present = false, anim = 'sleep', leaveTimer = 0;
+  let tucked = false;   // hidden with the dismiss hotkey: stays away, even in stay mode, until called or the hotkey is pressed again
   let x = 0, targetX = null, speed = 0, facingLeft = false, nextDecision = 0, lastFrame = 0;
 
   function paint() {
@@ -140,6 +141,7 @@
   function arrive(how = 'rise') {
     clearTimeout(leaveTimer);
     if (exiting) cancelExit();
+    tucked = false;
     if (present) return;
     if (!settings.stay) { x = home(); facingLeft = true; targetX = null; }
     present = true;
@@ -487,7 +489,7 @@
 
   function leaveSoon(ms) {
     clearTimeout(leaveTimer);
-    if (settings.stay) return;
+    if (settings.stay && !tucked) return;
     leaveTimer = setTimeout(() => {
       if (mode !== 'ambient' && mode !== 'sleep' || !typeForm.hidden || playing || held || flying || stunned || entrance || activity) { leaveSoon(3000); return; }
       youText = replyText = ''; render(); leave();
@@ -505,10 +507,10 @@
     if (next === 'listen' || next === 'think' || next === 'talk') arrive(next === 'listen' && !followUp ? callWay() : 'rise');
     if (next === 'ambient') {
       setAnim('idle'); nextDecision = performance.now() + 3000 + Math.random() * 3000;
-      if (settings.stay) arrive(); else leaveSoon(LINGER_MS);
+      if (settings.stay && !tucked) arrive(); else leaveSoon(LINGER_MS);
     } else if (next === 'sleep') {
       setAnim('sleep');
-      if (settings.stay) arrive(); else leaveSoon(1500);
+      if (settings.stay && !tucked) arrive(); else leaveSoon(1500);
     } else setAnim({ listen: 'listen', think: 'think', talk: 'talk' }[next]);
   }
 
@@ -587,7 +589,7 @@
     if (y > 0 && !held && !flying) { dropFrom(); return; }   // never left standing on thin air
     nextDecision = now + 4000 + Math.random() * 6000;
     maybeUnlift();
-    if (!settings.stay && (mode === 'ambient' || mode === 'sleep')) leaveSoon(LINGER_MS);   // he had caught a rope
+    if ((!settings.stay || tucked) && (mode === 'ambient' || mode === 'sleep')) leaveSoon(LINGER_MS);   // he had caught a rope
   }
 
   /** Called away from it (a message, a call, picked up): a rope he is hanging from, he lets go. */
@@ -1438,8 +1440,10 @@
   }
 
   /** The dismiss hotkey: stop whatever it is doing (talking, thinking, listening, dictating, a listening session,
-      a rephrase) and hide at once, even in "stay on screen" mode. Calling it again brings it back. */
+      a rephrase) and hide at once, even in "stay on screen" mode. Pressing it again while he is hidden brings him back. */
   function dismiss() {
+    if (tucked || (!present && !exiting)) { arrive(); return; }
+    tucked = true;
     clearTimeout(leaveTimer); clearTimeout(hideTimer);
     interrupt(); followUp = false;
     if (capturing) { capturing = false; if (connected) ws.send(JSON.stringify({ type: 'capture_cancel' })); }

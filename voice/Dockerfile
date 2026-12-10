@@ -1,10 +1,9 @@
 FROM python:3.12-slim
 
 ARG STT_MODEL=small.en
-ARG TTS_VOICE=en_US-amy-medium
 ARG WAKE_MODEL=hey_jarvis
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1 \
-    STT_MODEL=${STT_MODEL} TTS_VOICE=${TTS_VOICE} WAKE_MODEL=${WAKE_MODEL} VOICE_MODEL_DIR=/models
+    STT_MODEL=${STT_MODEL} WAKE_MODEL=${WAKE_MODEL} VOICE_MODEL_DIR=/models
 
 WORKDIR /srv
 RUN pip install "faster-whisper>=1.1" "piper-tts>=1.3" fastapi "uvicorn[standard]"
@@ -16,9 +15,11 @@ RUN python -c "import os, openwakeword.utils as u; u.download_models(model_names
  && python -c "import os; from openwakeword.model import Model; Model(wakeword_models=[os.environ['WAKE_MODEL']], inference_framework='onnx'); print('wake model ok')"
 
 # Models are downloaded once, at build time, so the running container needs no internet access.
-RUN mkdir -p /models/piper \
- && python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['STT_MODEL'], device='cpu', compute_type='int8', download_root='/models/whisper')" \
- && python -m piper.download_voices "${TTS_VOICE}" --data-dir /models/piper
+RUN python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['STT_MODEL'], device='cpu', compute_type='int8', download_root='/models/whisper')"
+# The voice is chosen last, so switching it only re-downloads the Piper model.
+ARG TTS_VOICE=en_US-ryan-medium
+ENV TTS_VOICE=${TTS_VOICE}
+RUN mkdir -p /models/piper && python -m piper.download_voices "${TTS_VOICE}" --data-dir /models/piper
 
 COPY app.py wake_check.py ./
 RUN useradd -m pet

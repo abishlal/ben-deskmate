@@ -20,7 +20,8 @@ body.browser #stage { bottom: 40px; }
 #pet.left #flip { transform: var(--pose, translate(0, 0)) translateX(120px) scaleX(-1); }
 #pet.physics #flip { transition: none; }
 /* 3D Ben (pet3d.js) replaces the drawn avatar when WebGL works; he faces you, so he is never mirrored */
-#ben3d { position: absolute; left: 0; bottom: 0; width: 120px; height: 150px; display: block; }
+/* 40 px taller than his box, so the tip of the Santa hat is never cut off (ben3d.js keeps him framed in the lower 150) */
+#ben3d { position: absolute; left: 0; bottom: 0; width: 120px; height: 190px; display: block; pointer-events: none; }
 #pet.three #sprite { display: none; }
 #pet.three.left #flip { transform: var(--pose, translate(0, 0)); }
 #pet.physics, #pet.physics #flip { cursor: grabbing; }

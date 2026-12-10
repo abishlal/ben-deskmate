@@ -67,7 +67,7 @@ let pausedAt = 0, awayDuringPause = false, suspendedAt = 0;
 // the operation name is checked here and again inside the script.
 const BRIDGE_OPS = new Set(['status', 'tasks_list', 'tasks_done', 'task_add', 'task_update', 'task_delete',
   'notes_search', 'note_read', 'note_create', 'note_append', 'note_delete', 'note_sections', 'note_section_ensure',
-  'calendar_list', 'calendar_add']);
+  'calendar_list', 'calendar_add', 'calendar_rooms', 'calendar_invite', 'calendar_freebusy', 'people_find']);
 let bridgeQueue = Promise.resolve();
 // Which OneNote notebook new pages and sections go into: its name, or part of its OneDrive path when two
 // notebooks share a name (e.g. "Notebooks/My Notebook"). Empty: OneNote's own Quick Notes.
@@ -402,7 +402,7 @@ function buildMenu() {
       checked: state.autoPause, click: (item) => { state.autoPause = item.checked; applyQuiet(); } },
     { type: 'separator' },
     { label: `Talk  (${keyLabel(HOTKEY)})`, click: () => send('talk') },
-    { label: `Stop and hide  (${keyLabel(DISMISS_HOTKEY)})`, click: () => dismiss() },
+    { label: `Stop and hide / show again  (${keyLabel(DISMISS_HOTKEY)})`, click: () => dismiss() },
     { label: 'Type a message', click: () => { win.focus(); send('type'); } },
     { label: `Dictate into the active app  (${keyLabel(DICTATE_HOTKEY)})`, click: () => send('dictate') },
     { label: `Listen, then summarise  (${keyLabel(CAPTURE_HOTKEY)})`, click: () => send('capture') },

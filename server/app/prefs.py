@@ -25,6 +25,9 @@ DEFAULTS = {
     "water_every_minutes": os.getenv("PET_WATER_EVERY_MINUTES", "60"),
     "stale_task_days": os.getenv("PET_STALE_TASK_DAYS", "14"),
     "writing_style": "",
+    # Meeting-room choices live only in the pet's database (set by talking to it or on the Settings page).
+    "preferred_rooms": "",
+    "least_preferred_rooms": "",
     "silent_mode": os.getenv("PET_SILENT_MODE", "off"),
     "office_days": os.getenv("PET_OFFICE_DAYS", "mon,tue,wed,thu,fri"),
     "stay_on_screen": os.getenv("PET_STAY_ON_SCREEN", "off"),
@@ -74,6 +77,11 @@ DESCRIPTIONS = {
     "stale_task_days": "a task open longer than this many days counts as stale in task reviews",
     "writing_style": "how the user describes their own writing tone, used when rephrasing selected text (Ctrl+Alt+R); "
                      "free text, for example 'direct and polite, a bit informal with my team'",
+    "preferred_rooms": "meeting rooms to book first when the user names no room, in order of preference, comma-separated "
+                       "parts of the room names, for example 'Istanbul, New York, Rome'; any free room is used if none of "
+                       "these is free",
+    "least_preferred_rooms": "meeting rooms to book only when no other room is free, comma-separated parts of the room "
+                             "names, for example 'BLR'",
     "silent_mode": "silent mode: the pet shows its messages in the speech bubble instead of speaking them. "
                    "off, on (always silent) or office_days (silent during work hours on the office days)",
     "office_days": "the weekdays the user works from the office, for silent_mode office_days, "
@@ -128,6 +136,11 @@ def put(key: str, value: str) -> str:
     elif key == "writing_style":
         if len(value) > 1000:
             raise ValueError("Keep the style description under 1000 characters.")
+    elif key in ("preferred_rooms", "least_preferred_rooms"):
+        names = [n.strip() for n in re.split(r"[,;\n]+", value) if n.strip()]
+        if len(names) > 10 or any(len(n) > 60 for n in names):
+            raise ValueError("List up to 10 room names, separated by commas.")
+        value = ", ".join(names)
     elif key == "silent_mode":
         value = value.lower().replace(" ", "_")
         if value not in SILENT_MODES:
@@ -149,6 +162,10 @@ def put(key: str, value: str) -> str:
     if key in ("silent_mode", "office_days"):
         db.kv_set(_SILENT_OVERRIDE, "")  # a new rule replaces a switch made for today
     return value
+
+
+def preferred_rooms(key: str = "preferred_rooms") -> list[str]:
+    return [n.strip() for n in get(key).split(",") if n.strip()]
 
 
 def is_set(key: str) -> bool:

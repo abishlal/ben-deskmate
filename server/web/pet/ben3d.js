@@ -420,7 +420,9 @@ function knitTexture(base, light, dark, repX = 1, repY = 1, stripes = false) {
 
 // lite: for the pet window, which renders in software (no GPU): no real-time shadows, lower pixel density,
 // and at most `fps` frames a second.
-export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps = 60 } = {}) {
+// frameHeight: the height in CSS px that he is framed in, at the bottom of the canvas; a taller canvas only adds room
+// above him (for the Santa hat), without making him smaller.
+export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps = 60, frameHeight = 0 } = {}) {
   detail = lite ? 0.45 : 1;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(lite ? 1.5 : 2, window.devicePixelRatio || 1));
@@ -482,7 +484,11 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
-      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      const fh = frameHeight && frameHeight < h ? frameHeight : h;
+      camera.aspect = w / fh;
+      if (fh < h) camera.setViewOffset(w, fh, 0, fh - h, w, h); else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
     }
   }
 

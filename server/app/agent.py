@@ -47,8 +47,12 @@ def _system_prompt(mode: tools.Mode) -> str:
              if mode.todos != "local" else "The todo list is your own local one.")
     notes = ("Their notes are their OneNote pages, so the note tools change real pages."
              if mode.notes != "local" else "Notes are your own local ones.")
-    calendar = (" You can read their Outlook calendar and add personal appointments to it; you cannot invite people or change "
-                "existing meetings. Check the calendar when they ask about their day or their availability, or when planning."
+    calendar = (" You can read their Outlook calendar and add personal appointments to it. To set up a meeting "
+                "(people are optional: with nobody named, open it without attendees and do not ask who to invite): look up each person they name with find_people and confirm with them it is the right one "
+                "(\"Do you mean ...?\"); get the title and description from the user (ask if either is missing, never "
+                "invent them); if they gave no time, use find_free_time with the confirmed emails and offer the times "
+                "found; then call open_meeting_invite with the emails and the time they pick; it picks a free room itself unless they name one. It opens the filled-in invite in "
+                "Outlook and the user presses Send themselves; you cannot send invites or change existing meetings. Check the calendar when they ask about their day or their availability, or when planning."
                 if mode.calendar else " You cannot see their calendar right now.")
     stores = f"{todos} {notes} Reminders are always your own.{calendar}"
     if mode.notes != "local":

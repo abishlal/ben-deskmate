@@ -26,7 +26,7 @@ services:
       context: ./voice
       args:
         STT_MODEL: ${STT_MODEL:-small.en}
-        TTS_VOICE: ${TTS_VOICE:-en_US-amy-medium}
+        TTS_VOICE: ${TTS_VOICE:-en_US-ryan-medium}
         WAKE_MODEL: ${WAKE_MODEL:-hey_jarvis}
     environment:
       WAKE_THRESHOLD: ${WAKE_THRESHOLD:-0.5}

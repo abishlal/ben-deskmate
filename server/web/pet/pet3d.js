@@ -9,7 +9,7 @@ try {
   const probe = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
   if (!probe) throw new Error('no WebGL');
   flip.prepend(canvas);
-  window.ben3d = createBen(canvas, { zoom: 1.2, lite: true, fps: 24 });
+  window.ben3d = createBen(canvas, { zoom: 1.2, lite: true, fps: 24, frameHeight: 150 });
   document.getElementById('pet').classList.add('three');
   document.body.classList.add('three');
 } catch (err) {

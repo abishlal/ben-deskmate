@@ -84,8 +84,8 @@ async def _find_page(month: str) -> str | None:
         return cached
     title = page_title(month)
     pages = await hub.host_call("notes_search", {"query": title})
-    exact = [p for p in pages if (p.get("title") or "").strip().lower() == title.lower()]
-    exact.sort(key=lambda p: p.get("section") != SECTION)   # the one in the Work Log section first
+    # Only a page in the work log's own section counts: a same-titled page elsewhere (or in Deleted Pages) is not the log.
+    exact = [p for p in pages if (p.get("title") or "").strip().lower() == title.lower() and p.get("section") == SECTION]
     if not exact:
         return None
     db.kv_set(f"worklog_page:{month}", exact[0]["id"])
@@ -93,14 +93,12 @@ async def _find_page(month: str) -> str | None:
 
 
 async def _create_page(month: str, body: str) -> str:
-    req = {"title": page_title(month), "body": body}
+    req = {"title": page_title(month), "body": body, "section": SECTION}
     if year_title(month):
         req["parent"] = year_title(month)
-    try:
-        await hub.host_call("note_section_ensure", {"name": SECTION})
-        req["section"] = SECTION
-    except hub.HostError as e:
-        log.warning("could not make the %s section, using the default one: %s", SECTION, e)
+    # No fallback to the default section: if the work log's section cannot be reached, the HostError leaves the
+    # lines queued and flush() tries again later, rather than starting the month's page somewhere else.
+    await hub.host_call("note_section_ensure", {"name": SECTION})
     page = await hub.host_call("note_create", req)
     db.kv_set(f"worklog_page:{month}", page["id"])
     return page["id"]

@@ -137,6 +137,27 @@ async def main() -> None:
     assert made["section"] == "Daily Progress" and made["parent"] == today.strftime("%Y"), made
     assert made["title"] == worklog.page_title(today.strftime("%Y-%m")) and "," in made["title"], made
     assert worklog.page_title("2026-09") == "Sept, 2026"
+
+    # The section cannot be reached: the lines stay queued, never written to another section; a same-titled page
+    # outside the section is not taken for the log.
+    pages.clear()
+    db.run("DELETE FROM kv WHERE key LIKE 'worklog_page:%'")
+    pages["elsewhere"] = {"title": worklog.page_title(today.strftime("%Y-%m")), "section": "Daily notes", "lines": [], "parent": None}
+    real_call = hub.host_call
+
+    async def section_down(op, args, timeout=60):
+        if op == "note_section_ensure":
+            raise hub.HostError("OneNote is busy")
+        return await real_call(op, args, timeout)
+    hub.host_call = section_down
+    text = await call(worklog.log_work, text="Wrote the test plan", kind="Delivery")
+    assert "stays queued" in text and worklog.pending_count() == 1 and list(pages) == ["elsewhere"], (text, pages)
+    assert pages["elsewhere"]["lines"] == []
+    hub.host_call = real_call
+    assert await worklog.flush(force=True) is None and worklog.pending_count() == 0
+    in_section = [p for p in pages.values() if p["section"] == "Daily Progress"]
+    assert len(in_section) == 1 and in_section[0]["lines"][-1].endswith("Wrote the test plan") and pages["elsewhere"]["lines"] == [], pages
+    print("no fallback to another section ok")
     worklog.SECTION, config.WORKLOG_PAGE, config.WORKLOG_YEAR_PAGE = "Work Log", "Work log - %B %Y", ""
     print("own layout ok:", made["section"], "/", made["parent"], "/", made["title"])
 

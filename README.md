@@ -349,7 +349,8 @@ as the full Ben, so new animations reach both.
 (about 95 MB). Raise `version` in `client/package.json` for each new one; installing it over an older version keeps the settings.
 `npm run lite` starts the app without installing it, and `npm run test:lite` checks the reminder timing.
 
-**Installing it:** run the setup file. It needs no administrator rights. The app is not signed, so Windows shows a warning the
+**Installing it:** download `Ben-Setup-<version>.exe` from the [releases page](https://github.com/abishlal/ben-deskmate/releases)
+and run it. It needs no administrator rights. The app is not signed, so Windows shows a warning the
 first time: click *More info*, then *Run anyway*. PCs with Smart App Control on, and some work laptops, block unsigned apps
 with no way round it.
 
@@ -387,3 +388,7 @@ tools in `active_tools`; the agent, voice and client need no changes.
 ```
 docker compose down --volumes --rmi local
 ```
+
+## License
+
+[MIT](LICENSE). The pet page includes [three.js](https://threejs.org) (`server/web/pet/vendor/`), which is MIT licensed by its own authors.

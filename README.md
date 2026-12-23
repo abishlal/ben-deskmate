@@ -339,6 +339,44 @@ step 1 or 3 fails with a message saying an administrator must approve; it cannot
 Limits: OneNote pages can be found by title only (not by page text) and can be appended to but not rewritten.
 A due time on a To Do task is stored as its reminder time, since To Do due dates are dates only.
 
+## Ben for friends
+
+A small Windows app with just Ben on the desktop and two reminders, for people who don't run any of the rest. It needs no
+Docker, server, Claude account or microphone, and never goes online. It lives in `client/lite/` and shows the same pet page
+as the full Ben, so new animations reach both.
+
+**Building the installer:** `cd client`, `npm install`, `npm run dist:lite`. It appears as `client/dist/Ben-Setup-<version>.exe`
+(about 95 MB). Raise `version` in `client/package.json` for each new one; installing it over an older version keeps the settings.
+`npm run lite` starts the app without installing it, and `npm run test:lite` checks the reminder timing.
+
+**Installing it:** download `Ben-Setup-<version>.exe` from the [releases page](https://github.com/abishlal/ben-deskmate/releases)
+and run it. It needs no administrator rights. The app is not signed, so Windows shows a warning the
+first time: click *More info*, then *Run anyway*. PCs with Smart App Control on, and some work laptops, block unsigned apps
+with no way round it.
+
+| | Water | Stretch |
+|---|---|---|
+| When | Every 60 minutes | After 60 minutes of continuous use; 5 minutes away starts it again |
+| What Ben does | Holds up a glass for 2 minutes. Clicking him counts as a drink and restarts the timer. | Stretches |
+
+If both are due, stretching goes first and water comes ten minutes later. Reminders wait during quiet hours (10 pm to 8 am),
+while nobody is at the PC, while another app uses the microphone (usually a call), and while Ben is hidden or paused. A
+reminder that had to wait appears once afterwards.
+
+| Action | How |
+|---|---|
+| Say hi | Click him, or the tray icon: he waves. |
+| Hide him, or bring him back | Ctrl+Alt+X or tray menu → Hide Ben. He stays hidden, without reminders, until you bring him back; starting Ben again does that too. |
+| Pause reminders | Tray menu → Pause reminders. It ends by itself after three hours. |
+| Change anything else | The tray menu: how often each reminder comes, quiet hours, holding reminders during calls, Stay on screen, each animation, the Christmas theme, Start with Windows. |
+
+- **Use graphics card** (tray menu, off at first): Ben takes far less processor time with it on. Standing still he used about
+  47% of one processor core without it and 1 to 5% with it on the laptop it was measured on. On some PCs he can become invisible after
+  the PC has slept several times; if that happens, switch it off again.
+- If *Animation effects* is off in Windows' accessibility settings, Ben only rises and sinks, and the reminders are text only.
+- If an app keeps the microphone open all day, no reminder ever comes: switch off *Hold reminders during calls*.
+- Uninstall him in Windows' settings under *Installed apps*. The settings stay in `%APPDATA%\Ben`; delete that folder to remove them too.
+
 ## Adding integrations
 
 Tools live in `server/app/tools.py` (local) and `server/app/ms_tools.py` (Microsoft Graph). To add Teams later,
@@ -350,3 +388,7 @@ tools in `active_tools`; the agent, voice and client need no changes.
 ```
 docker compose down --volumes --rmi local
 ```
+
+## License
+
+[MIT](LICENSE). The pet page includes [three.js](https://threejs.org) (`server/web/pet/vendor/`), which is MIT licensed by its own authors.

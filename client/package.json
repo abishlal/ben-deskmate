@@ -6,9 +6,56 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "selftest": "electron . --selftest"
+    "selftest": "electron . --selftest",
+    "lite": "electron lite/main.js",
+    "test:lite": "node --test lite/reminders.test.js",
+    "dist:lite": "electron-builder --win --x64"
   },
   "devDependencies": {
-    "electron": "^39.0.0"
+    "electron": "^39.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "Ben.Deskmate",
+    "productName": "Ben",
+    "extraMetadata": {
+      "name": "ben",
+      "description": "Ben, a desktop pet who reminds you to drink water and stretch",
+      "main": "lite/main.js"
+    },
+    "files": [
+      "lite/main.js",
+      "lite/preload.js",
+      "lite/reminders.js",
+      "lite/settings.js",
+      "lite/icon.png",
+      "window.js",
+      "calls.js",
+      {
+        "from": "../server/web/pet",
+        "to": "pet",
+        "filter": [
+          "**/*",
+          "!ben3d-preview.html"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "publish": null,
+    "win": {
+      "target": "nsis",
+      "icon": "lite/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "include": "lite/installer.nsh",
+      "artifactName": "Ben-Setup-${version}.${ext}"
+    }
   }
 }

@@ -243,8 +243,9 @@ async def review_tasks(args: dict[str, Any]) -> dict[str, Any]:
 
 
 @tool(
-    "find_free_time",
-    "Find free periods on the user's calendar on one day, within working hours unless whole_day is true.",
+    "find_my_free_time",
+    "Find free periods on the user's own calendar on one day, within working hours unless whole_day is true. To find "
+    "a time to meet other people, use find_free_time instead.",
     {
         "type": "object",
         "properties": {
@@ -256,7 +257,7 @@ async def review_tasks(args: dict[str, Any]) -> dict[str, Any]:
     },
 )
 @_guard
-async def find_free_time(args: dict[str, Any]) -> dict[str, Any]:
+async def find_my_free_time(args: dict[str, Any]) -> dict[str, Any]:
     mode = tools.current_mode()
     if not mode.calendar:
         return _err("The calendar cannot be seen right now.")
@@ -577,7 +578,7 @@ async def paste_text(args: dict[str, Any]) -> dict[str, Any]:
     return _ok("Pasted at the cursor.")
 
 
-TOOLS = [review_tasks, find_free_time, day_summary, week_summary, save_meeting_notes,
+TOOLS = [review_tasks, find_my_free_time, day_summary, week_summary, save_meeting_notes,
          start_focus, stop_focus, snooze, log_water, usage_report, deliver_text, paste_text]
 
 

@@ -1,12 +1,14 @@
 // Desktop shell for the pet. It holds no logic of its own: it shows the page that the Docker
 // backend serves at http://127.0.0.1:<port>/pet/ in a transparent, click-through, always-on-top
 // strip just above the taskbar, and adds a tray menu, a global hotkey and desktop notifications.
-const { app, BrowserWindow, Tray, Menu, Notification, clipboard, globalShortcut, ipcMain, nativeImage, powerMonitor, screen, session, shell } = require('electron');
+const { app, Tray, Menu, Notification, clipboard, globalShortcut, ipcMain, nativeImage, powerMonitor, session, shell } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const petWindow = require('./window.js');   // the window itself, shared with the app for friends (lite/)
+const { logLine, send, sendDisplays } = petWindow;
+const { micInUse } = require('./calls.js');
 
-const STRIP_HEIGHT = 300;
 const SELFTEST = process.argv.includes('--selftest');
 // A transparent always-on-top window drawn by the GPU often stops painting after the laptop sleeps and wakes a
 // number of times (the window is there, but empty). The pet is a few small shapes, so draw it in software.
@@ -44,23 +46,14 @@ const keyLabel = (k) => hotkeyOk[k] === false ? 'shortcut taken by another app'
 
 let win = null, tray = null;
 
-// ---- a small log of starts, stops and crashes, so "the pet is gone" can be explained afterwards ----
-// %APPDATA%\desktop-pet-shell\shell.log, kept under 1 MB. It never contains what you say or your data.
 let quitReason = 'unknown (Windows shutdown or sign-out, or the process was ended)';
-function logLine(...parts) {
-  try {
-    const file = path.join(app.getPath('userData'), 'shell.log');
-    if (fs.existsSync(file) && fs.statSync(file).size > 1_000_000) fs.renameSync(file, file + '.old');
-    fs.appendFileSync(file, `${new Date().toISOString()} ${parts.map(String).join(' ')}\n`);
-  } catch {}
-}
 process.on('uncaughtException', (e) => logLine('uncaught exception:', e && e.stack || e));
 process.on('unhandledRejection', (e) => logLine('unhandled rejection:', e && e.stack || e));
 let state = { handsfree: true, muted: false, stay: false, paused: false, autoPause: true, inCall: false, silent: false };
 // A pause is meant for a meeting or a call, so it lifts itself when you come back from a break
 // (twenty minutes without keyboard or mouse, or the PC asleep that long), and after three hours at most.
 const AWAY_RESUMES_S = 20 * 60, PAUSE_MAX_MS = 3 * 3600 * 1000;
-let pausedAt = 0, awayDuringPause = false, suspendedAt = 0;
+let pausedAt = 0, awayDuringPause = false;
 
 // ---- desktop bridge: Microsoft To Do (classic Outlook task folders) and OneNote only ----
 // The server may ask for these operations and nothing else. Each one runs bridge.ps1 once;
@@ -278,92 +271,19 @@ function trayIcon(dim = false) {
   return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
 
-// While you hold or throw the pet the window grows to the whole work area so he can fly above the strip;
-// it shrinks back once he has landed. The bottom edge stays put, so nothing on the page moves.
-// He can be carried or thrown onto another screen: the window then moves to that screen's work area, and his
-// strip stays on the screen he last landed on (homeId) until he is moved again.
-let lifted = false, homeId = null;
-function homeDisplay() { return screen.getAllDisplays().find((d) => d.id === homeId) || screen.getPrimaryDisplay(); }
-function placeWindow() {
-  const display = homeDisplay(), area = display.workArea;   // excludes the taskbar
-  const height = lifted ? area.height : STRIP_HEIGHT;
-  const bounds = { x: area.x, y: area.y + area.height - height, width: area.width, height };
-  const moving = win.__displayId !== display.id;
-  win.setBounds(bounds);
-  // Moving onto a screen with a different scale can leave the size off by the ratio; the second call settles it.
-  if (moving) { win.setBounds(bounds); win.__displayId = display.id; }
-}
-function sendDisplays() {
-  send('displays', { home: homeDisplay().id, list: screen.getAllDisplays().map((d) => ({ id: d.id, bounds: d.bounds, area: d.workArea })) });
-}
-
-// After sleep, unlock or a monitor change: put the strip back in place, on top, and make it draw again.
-// After a longer absence the page is reloaded too, which costs nothing and clears any stuck drawing.
-function reassertWindow(reload) {
-  if (!win || win.isDestroyed()) return;
-  resetMouseForwarding();
-  placeWindow();
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.moveTop();
-  if (!win.isVisible()) win.showInactive();
-  win.webContents.invalidate();
-  if (reload) { logLine('reloading the pet page after', reload); load(); }
-}
-
-// ---- mouse forwarding ----
-// The strip is click-through; Electron forwards mouse moves to the page through a Windows low-level mouse hook,
-// and the page switches clicks back on while the pointer is over Ben. Windows silently removes such a hook when
-// the process is slow to answer it (typically right after waking from sleep), and Electron never notices: the
-// page stops seeing the pointer, so Ben can no longer be clicked or dragged until the shell restarts.
-// Switching the forwarding off and on installs a fresh hook.
-let lastPageMouseAt = 0;     // when the page last reported a mouse move (it does on every forwarded move)
-function resetMouseForwarding(why) {
-  if (!win || win.isDestroyed()) return;
-  if (why) logLine('mouse forwarding reset:', why);
-  win.setIgnoreMouseEvents(false);
-  win.setIgnoreMouseEvents(true, { forward: true });
-}
-// Watchdog: the pointer keeps moving over the strip but the page hears nothing, so the hook is gone.
-let lastCursor = null, silentMoves = 0, lastReset = 0;
-function checkMouseForwarding() {
-  if (!win || win.isDestroyed() || !win.isVisible()) return;
-  const p = screen.getCursorScreenPoint(), b = win.getBounds();
-  const moved = lastCursor && (p.x !== lastCursor.x || p.y !== lastCursor.y);
-  lastCursor = p;
-  const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
-  if (!moved || !inside || Date.now() - lastPageMouseAt < 1500) { silentMoves = 0; return; }
-  if (++silentMoves < 3 || Date.now() - lastReset < 30000) return;
-  silentMoves = 0; lastReset = Date.now();
-  resetMouseForwarding('the page stopped receiving mouse moves');
-}
-
 // The dismiss hotkey: drop a rephrase still on its way (so nothing gets pasted) and tell the page to stop and hide.
 function dismiss() {
   rephrasing = null;
   send('dismiss');
 }
 
-function send(name, value) {
-  if (!win || win.isDestroyed()) return;
-  if (['talk', 'dictate', 'capture', 'rephrase'].includes(name)) { win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop(); }
-  win.webContents.send('pet:command', name, value);
-}
-
 // ---- pause and call detection ----
 // Windows records which apps are using the microphone right now (LastUsedTimeStop = 0). While any app other
 // than the pet itself has it open, e.g. a Teams call, the pet stops listening for the wake word and stays silent.
-const MIC_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone';
-const SELF = path.basename(process.execPath).toLowerCase();
-
 function checkMicInUse() {
-  execFile('reg.exe', ['query', MIC_KEY, '/s', '/v', 'LastUsedTimeStop'], { windowsHide: true, timeout: 5000 }, (err, out) => {
-    if (err || !out) return;
-    let key = '', busy = false;
-    for (const line of out.split(/\r?\n/)) {
-      if (line.startsWith('HKEY_')) key = line.toLowerCase();
-      else if (/LastUsedTimeStop\s+REG_QWORD\s+0x0\s*$/i.test(line) && !key.includes(SELF)) busy = true;
-    }
-    if (busy !== state.inCall) { state.inCall = busy; applyQuiet(); }
+  micInUse((busy) => {
+    if (busy === null || busy === state.inCall) return;
+    state.inCall = busy; applyQuiet();
   });
 }
 
@@ -422,50 +342,25 @@ function buildMenu() {
     { label: 'Status and usage', click: () => shell.openExternal(ORIGIN + '/status') },
     { label: 'Start with Windows', type: 'checkbox', checked: login.openAtLogin,
       click: (item) => setAutostart(item.checked) },
-    { label: 'Reload', click: () => load() },
+    { label: 'Reload', click: () => petWindow.load() },
     { label: 'Quit', click: () => { quitReason = 'Quit from the tray menu'; app.quit(); } },
   ]));
 }
 
-function load() {
-  win.loadURL(ORIGIN + '/pet/').catch(() => {});
-}
-
 function createWindow() {
-  win = new BrowserWindow({
-    transparent: true, frame: false, resizable: false, movable: false, hasShadow: false,
-    skipTaskbar: true, alwaysOnTop: true, show: false, backgroundColor: '#00000000',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true,
-      autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false,
-    },
+  win = petWindow.open({
+    preload: path.join(__dirname, 'preload.js'),
+    load: (w) => w.loadURL(ORIGIN + '/pet/').catch(() => {}),
+    isPetPage: (url) => url.startsWith(ORIGIN + '/'),
+    // A long sleep or locked screen lifts a pause.
+    onWake: (away) => { if (state.paused && away >= AWAY_RESUMES_S * 1000) awayDuringPause = true; },
+    // The microphone capture is often dead afterwards: reopen it. (After a longer absence the page is reloaded, which does that too.)
+    onShortWake: () => send('mic-reset'),
   });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
-  placeWindow();
-  win.once('ready-to-show', () => win.showInactive());
-  // The window must never close on its own (Alt+F4 while the type box has focus would otherwise quit the pet).
-  win.on('close', (e) => { if (!quitting) { e.preventDefault(); logLine('window close blocked'); } });
-  // If the page's process dies (out of memory, GPU trouble after sleep), load it again.
-  win.webContents.on('render-process-gone', (_e, details) => {
-    logLine('pet page process gone:', details.reason, details.exitCode);
-    setTimeout(() => { if (win && !win.isDestroyed()) load(); }, 2000);
-  });
-  win.webContents.on('unresponsive', () => logLine('pet page unresponsive'));
-
-  // The backend may not be up yet (Docker still starting): keep retrying quietly.
-  win.webContents.on('did-fail-load', (_e, _code, _desc, _url, isMainFrame) => { if (isMainFrame) setTimeout(load, 3000); });
-  // This window only ever shows the pet page; anything else opens in the normal browser.
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) e.preventDefault(); });
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  load();
 }
 
-let quitting = false;
 app.setAppUserModelId('local.desktop-pet');
-app.on('before-quit', () => { quitting = true; logLine('quitting:', quitReason); });
-app.on('child-process-gone', (_e, details) => logLine('helper process gone:', details.type, details.reason, details.exitCode));
+app.on('before-quit', () => logLine('quitting:', quitReason));
 // Starting a second copy hands its arguments to this one: "--autostart=on|off" switches Start with Windows.
 app.on('second-instance', (_e, argv) => {
   const flag = argv.find((a) => a.startsWith('--autostart='));
@@ -505,40 +400,9 @@ else app.whenReady().then(() => {
       togglePause(false);
     }
   }, 5000);
-  // After sleep or a locked screen the microphone capture is often dead: reopen it. A long sleep also lifts a pause.
-  powerMonitor.on('suspend', () => { suspendedAt = Date.now(); logLine('suspend'); });
   powerMonitor.on('shutdown', () => { quitReason = 'Windows shutting down'; });
-  powerMonitor.on('lock-screen', () => { suspendedAt = suspendedAt || Date.now(); });
-  const wake = () => {
-    logLine('resume');
-    const away = suspendedAt ? Date.now() - suspendedAt : 0;
-    if (state.paused && away >= AWAY_RESUMES_S * 1000) awayDuringPause = true;
-    suspendedAt = 0;
-    // A reload also reopens the microphone; a short lock only needs the mic reset and a redraw.
-    setTimeout(() => {
-      if (away >= 60000 || !away) reassertWindow('waking up');
-      else { reassertWindow(); send('mic-reset'); }
-    }, 2000);
-  };
-  powerMonitor.on('resume', wake);
-  powerMonitor.on('unlock-screen', wake);
   setInterval(checkMicInUse, 5000);
-  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => setTimeout(() => { reassertWindow(); sendDisplays(); }, 1000));
-  // Other always-on-top windows (a full-screen Citrix or remote desktop session, full-screen video, some meeting apps)
-  // put themselves above the strip whenever they are clicked: raise it back every few seconds. The strip is
-  // click-through and see-through, so being on top costs nothing; moveTop never takes the keyboard focus.
-  setInterval(() => {
-    if (!win || win.isDestroyed()) return;
-    win.setAlwaysOnTop(true, 'screen-saver');
-    win.moveTop();
-  }, 3000);
 
-  ipcMain.on('pet:ignore-mouse', (_e, ignore) => { lastPageMouseAt = Date.now(); win.setIgnoreMouseEvents(ignore, { forward: true }); });
-  setInterval(checkMouseForwarding, 400);
-  ipcMain.on('pet:lift', (_e, on, displayId) => {
-    if (screen.getAllDisplays().some((d) => d.id === displayId)) homeId = displayId;
-    lifted = !!on; placeWindow();
-  });
   ipcMain.on('pet:copy-text', (e, text) => {
     if (e.senderFrame && e.senderFrame.url.startsWith(ORIGIN + '/pet/')) clipboard.writeText(String(text || '').slice(0, 20000));
   });

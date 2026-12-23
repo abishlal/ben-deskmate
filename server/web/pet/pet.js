@@ -6,13 +6,16 @@
    tray menu keeps it visible and wandering instead. */
 (() => {
   const shell = window.petShell || null;
+  // The app for friends (client/lite) shows this page without a server, a microphone or chat; the app itself
+  // sends the few messages that are needed (localSocket).
+  const lite = !!(shell && shell.lite);
   document.body.classList.toggle('browser', !shell);
 
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), bubble = $('bubble'), bubbleText = $('bubble-text'), typeForm = $('type-form'), typeBox = $('type-box');
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const settings = {
-    handsfree: store.get('handsfree') !== '0',   // wake word on unless switched off
+    handsfree: !lite && store.get('handsfree') !== '0',   // wake word on unless switched off
     muted: store.get('muted') === '1',
     stay: store.get('stay') === '1',
   };
@@ -139,6 +142,7 @@
   const callWay = () => (!present && fancy() && animOn('callrope') && Math.random() < 0.35 ? 'ask' : 'rise');
 
   function arrive(how = 'rise') {
+    if (lite && tucked) return;   // hidden in the friend app: only setHidden brings him back
     clearTimeout(leaveTimer);
     if (exiting) cancelExit();
     tucked = false;
@@ -433,6 +437,7 @@
     if (!(act && act.state === 'water') && now > waterAsked) return false;
     waterAsked = 0;
     oneShot = { state: 'sip', until: now + 2600 };
+    if (lite) { ws.send(JSON.stringify({ type: 'drink' })); leaveSoon(LINGER_MS); }   // the glass is empty: no need to stay for it
     setTimeout(() => {
       if (!present) return;
       act = null; oneShot = { state: 'happy', until: performance.now() + 1700 };
@@ -1155,7 +1160,7 @@
     micPeak = 0;
     if (capturing && performance.now() - captureStarted > CAPTURE_MAX_MS) endCapture();   // fifteen minutes at most
   }, 5000);
-  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  if (!lite && navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
     navigator.mediaDevices.addEventListener('devicechange', () => { if (settings.handsfree && connected) setTimeout(() => { micReopens++; openMic(); }, 1500); });
   }
 
@@ -1428,6 +1433,7 @@
 
   /** Call the pet: it comes up and listens. Calling it again while it listens sends it away. */
   async function talk() {
+    if (lite) { wave(); return; }
     if (capturing) { endCapture(); return; }      // the talk hotkey during a session ends it
     if (dictating) stopDictation('');
     arrive(connected ? callWay() : 'rise');
@@ -1437,6 +1443,23 @@
     if (!(await ensureMic())) { leaveSoon(8000); return; }
     resetVad(); listenStart = performance.now(); voiceTurn = true;
     setMode('listen'); say('Listening…');
+  }
+
+  /** The friend app has nothing to talk to: called or clicked, he waves. */
+  function wave() {
+    const busy = !bubble.hidden;                   // a reminder is up: it keeps its own time
+    arrive();
+    setTimeout(() => play('wave', 1700), oneShot && oneShot.state === 'startle' ? 450 : 0);
+    quip(pick(['Hi!', 'Hello!', 'Hey there!']), 1700);
+    if (!busy) leaveSoon(LINGER_MS);
+  }
+
+  /** The friend app hides him or brings him back. The app remembers which, so he stays hidden when the page reloads. */
+  function setHidden(on) {
+    if (on) { if (present || exiting) dismiss(); tucked = true; return; }
+    if (!tucked) return;
+    tucked = false;
+    arrive(); leaveSoon(LINGER_MS);
   }
 
   /** The dismiss hotkey: stop whatever it is doing (talking, thinking, listening, dictating, a listening session,
@@ -1535,7 +1558,7 @@
     voiceTurn = settings.handsfree;      // so "snooze that ten minutes" works straight after
     if (m.has_audio && quiet()) skipAudio++;   // paused or on a call: show it, do not say it aloud
     if (!m.has_audio || settings.muted || quiet()) {
-      const ms = silent ? Math.max(12000, readMs(m.body)) : 12000;
+      const ms = m.show_ms || (silent ? Math.max(12000, readMs(m.body)) : 12000);
       if (mode === 'ambient' || mode === 'sleep') { setMode('ambient'); leaveSoon(ms); }
       hideLater(ms);
     }
@@ -1543,8 +1566,14 @@
   }
 
   // ---------------------------------------------------------------- server connection
+  /** The friend app has no server: the same messages go to and from the app, through something shaped like a WebSocket. */
+  function localSocket() {
+    const socket = { readyState: 1, send: (data) => shell.toApp(JSON.parse(data)) };
+    shell.connect((m) => socket.onmessage({ data: JSON.stringify(m) }));
+    return socket;
+  }
   function connect() {
-    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws = lite ? localSocket() : new WebSocket(`ws://${location.host}/ws`);
     ws.binaryType = 'arraybuffer';
     ws.onclose = () => { connected = false; stopSpeaking(); turnDone = true; followUp = false; setMode('sleep'); setTimeout(connect, 3000); };
     ws.onmessage = (e) => {
@@ -1563,6 +1592,7 @@
         case 'wake_word': onWakeWord(); break;
         case 'vad': heardSpeech = !!m.speech; vadFresh = true; vadWorks = true; break;
         case 'hello':
+          if (lite) tucked = !!m.hidden;
           connected = true; wakeEngine = !!m.wake_engine; inMeeting = !!m.meeting_quiet; setMode('ambient');
           setSilent(!!m.silent);
           if (m.stay === null || m.stay === undefined) {   // the server has never stored it: hand over the old local value
@@ -1911,7 +1941,8 @@
     if (Math.hypot(dx, dy) > 2.6) return;          // too far away to notice
     lookX = dx; lookY = dy; lookAt = performance.now();
   });
-  $('flip').addEventListener('dblclick', () => { if (suppressClick) return; clearTimeout(clickTimer); openTypeBox(); });
+  if (lite) pet.title = 'Click to say hi · drag to pick him up';
+  else $('flip').addEventListener('dblclick', () => { if (suppressClick) return; clearTimeout(clickTimer); openTypeBox(); });
 
   typeForm.addEventListener('submit', (e) => { e.preventDefault(); const t = typeBox.value.trim(); closeTypeBox(); if (t) sendText(t); });
   typeBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTypeBox(); });
@@ -1923,6 +1954,7 @@
     shell.onCommand((cmd, value) => {
       if (cmd === 'talk') talk();
       else if (cmd === 'dismiss') dismiss();
+      else if (cmd === 'hidden') setHidden(!!value);
       else if (cmd === 'type') openTypeBox();
       else if (cmd === 'handsfree') setHandsfree(!!value);
       else if (cmd === 'mute') setMuted(!!value);

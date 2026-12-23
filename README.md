@@ -339,7 +339,7 @@ step 1 or 3 fails with a message saying an administrator must approve; it cannot
 Limits: OneNote pages can be found by title only (not by page text) and can be appended to but not rewritten.
 A due time on a To Do task is stored as its reminder time, since To Do due dates are dates only.
 
-## Ben for friends
+## Ben-lite
 
 A small Windows app with just Ben on the desktop and two reminders, for people who don't run any of the rest. It needs no
 Docker, server, Claude account or microphone, and never goes online. It lives in `client/lite/` and shows the same pet page

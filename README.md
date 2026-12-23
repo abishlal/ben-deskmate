@@ -3,6 +3,28 @@
 A voice-driven personal assistant that lives on your desktop as a small animated character.
 It keeps your todo list and notes, sets reminders, speaks up when something is due, and gives a morning briefing.
 
+There are two versions:
+
+- **Ben-lite** is a small Windows app: just Ben, with water and stretch reminders. No account or setup needed. [Install it below](#install-ben-lite-on-windows).
+- **The full Ben** talks, and handles your reminders, notes and calendar. He needs Docker and a Claude account: see [Setup](#setup).
+
+## Install Ben-lite on Windows
+
+1. Open the [latest release](https://github.com/abishlal/ben-deskmate/releases/latest) and, under **Assets**, download `Ben-Setup-1.0.0.exe` (the number goes up with each new version).
+   If your browser holds the download back, choose **Keep**.
+2. Open the downloaded file. You don't need administrator rights.
+3. **Windows will show a warning, because the app isn't signed yet.** In the blue "Windows protected your PC" window, click **More info**, then **Run anyway**.
+4. Wait a moment. Ben comes up from the taskbar by himself.
+
+> [!IMPORTANT]
+> **Some work laptops will block the app**, and so will PCs with Smart App Control on. If there is no **Run anyway** button, that PC
+> doesn't allow unsigned apps: use a personal PC, or ask your IT team.
+
+Right-click Ben's icon near the clock (it may be behind the **^** arrow) to change his reminders, and press Ctrl+Alt+X to hide him or bring him back.
+To remove him, uninstall **Ben** in Windows Settings under *Installed apps*. Everything else he does is described under [Ben-lite](#ben-lite).
+
+## How the full Ben is built
+
 ```
 Desktop shell (Electron, optional)        Docker: compose project "desktop-pet"
  transparent strip above the taskbar       ┌────────────────────────────────────────────┐
@@ -349,10 +371,7 @@ as the full Ben, so new animations reach both.
 (about 95 MB). Raise `version` in `client/package.json` for each new one; installing it over an older version keeps the settings.
 `npm run lite` starts the app without installing it, and `npm run test:lite` checks the reminder timing.
 
-**Installing it:** download `Ben-Setup-<version>.exe` from the [releases page](https://github.com/abishlal/ben-deskmate/releases)
-and run it. It needs no administrator rights. The app is not signed, so Windows shows a warning the
-first time: click *More info*, then *Run anyway*. PCs with Smart App Control on, and some work laptops, block unsigned apps
-with no way round it.
+**Installing it:** see [Install Ben-lite on Windows](#install-ben-lite-on-windows).
 
 | | Water | Stretch |
 |---|---|---|

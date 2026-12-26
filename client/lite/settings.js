@@ -1,6 +1,10 @@
 // The friend app's settings, kept in settings.json in its own folder (%APPDATA%\Ben). They are changed in the tray
 // menu; anything missing or unusable in the file falls back to the default.
 const fs = require('fs');
+const path = require('path');
+
+// (in the installed app the pet page's files are in pet/, see "files" in package.json)
+const { SEASONS } = require(fs.existsSync(path.join(__dirname, '../pet/seasons.js')) ? '../pet/seasons.js' : '../../server/web/pet/seasons.js');
 
 const DEFAULTS = {
   waterMinutes: 60,          // 0 is off
@@ -10,7 +14,7 @@ const DEFAULTS = {
   quietEnd: '08:00',
   holdDuringCalls: true,
   stay: true,                // stay on screen
-  christmas: 'auto',         // auto (all of December), on or off
+  season: 'auto',            // auto (by the calendar), off, or a season's name to show it whatever the date
   animationsOff: [],         // names from ANIMATIONS in main.js
   graphicsCard: false,
 };
@@ -22,13 +26,15 @@ const VALID = {
   stretchMinutes: isMinutes,
   quietStart: isTime,
   quietEnd: isTime,
-  christmas: (v) => ['auto', 'on', 'off'].includes(v),
+  season: (v) => v === 'auto' || v === 'off' || Object.hasOwn(SEASONS, v),
   animationsOff: (v) => Array.isArray(v) && v.every((name) => typeof name === 'string'),
 };
 
 function loadSettings(file) {
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch {}
+  // Version 1.0 had only Christmas, on or off: that choice still counts.
+  if (saved.season === undefined && saved.christmas) saved.season = saved.christmas === 'on' ? 'christmas' : saved.christmas;
   const settings = { ...DEFAULTS, animationsOff: [] };
   for (const key of Object.keys(DEFAULTS)) {
     const ok = VALID[key] || ((v) => typeof v === 'boolean');

@@ -168,9 +168,9 @@ async def sync_stay() -> None:
 
 
 async def sync_animations() -> None:
-    """Tell the pets which animations are switched off and the Christmas theme (auto, on or off); the settings page
-    or Claude changed one. With auto the pet checks the date itself, so the theme starts and ends at midnight."""
-    await broadcast({"type": "animations", "off": prefs.animations_off(), "christmas": prefs.get("christmas_theme")})
+    """Tell the pets which animations are switched off and the seasonal theme (auto, off or a season); the settings
+    page or Claude changed one. With auto the pet checks the date itself, so a theme starts and ends at midnight."""
+    await broadcast({"type": "animations", "off": prefs.animations_off(), "season": prefs.get("season_theme")})
 
 
 _silent: tuple[bool, str] | None = None  # the silent-mode state the pets were last told

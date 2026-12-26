@@ -1,6 +1,6 @@
 {
   "name": "desktop-pet-shell",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Transparent always-on-top window that shows the pet page served by the Docker backend",
   "main": "main.js",
   "private": true,
@@ -8,7 +8,8 @@
     "start": "electron .",
     "selftest": "electron . --selftest",
     "lite": "electron lite/main.js",
-    "test:lite": "node --test lite/reminders.test.js",
+    "try": "electron try/main.js",
+    "test:lite": "node --test lite/reminders.test.js lite/seasons.test.js",
     "dist:lite": "electron-builder --win --x64"
   },
   "devDependencies": {

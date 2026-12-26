@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Try Ben's animations</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f6f3; --card: #fff; --ink: #1f2a22; --dim: #5f6d63; --line: #dbe2da; --green: #2f6b45; --on: #e2efe5; --red: #b3392f; --redbg: #fae7e4; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #171c19; --card: #202723; --ink: #e9efe9; --dim: #9aa89e; --line: #323c36; --green: #7fc797; --on: #26392d; --red: #f09a90; --redbg: #40241f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 'Segoe UI', system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); padding: 14px 20px 12px; }
+  h1 { font-size: 18px; margin: 0 0 2px; } header p { margin: 0; color: var(--dim); }
+  .now { display: flex; align-items: center; gap: 12px; margin-top: 10px; min-height: 32px; } #status { flex: 1; font-weight: 600; }
+  main { padding: 4px 20px 28px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; } h2 span { color: var(--dim); font-weight: 400; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px 12px; margin-bottom: 8px; }
+  .item.remove { border-color: var(--red); }
+  .top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; } .name { font-weight: 600; } .hint { color: var(--dim); font-size: 13px; }
+  .plays { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 7px; padding: 4px 11px; min-height: 30px; cursor: pointer; }
+  button:hover { border-color: var(--green); } button:focus-visible, input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+  .plays button.seen::after { content: ' ✓'; color: var(--green); } .plays button.playing { background: var(--green); border-color: var(--green); color: var(--card); }
+  .choice { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; flex: none; }
+  .choice label { cursor: pointer; } .choice input { position: absolute; opacity: 0; } .choice span { display: block; padding: 3px 11px; color: var(--dim); }
+  .choice label + label span { border-left: 1px solid var(--line); }
+  .choice input:checked + span { background: var(--on); color: var(--green); font-weight: 600; } .choice input[value=remove]:checked + span { background: var(--redbg); color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Try Ben's animations</h1>
+  <p>Press a button and watch the taskbar. Mark each one Keep or Remove. Your choices are saved as you go.</p>
+  <div class="now"><div id="status" role="status">Ready</div><button id="stop">Stop</button></div>
+</header>
+<main id="list"></main>
+<script>
+  const { ipcRenderer } = require('electron');
+  const $ = (id) => document.getElementById(id), make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  let groups = [], choices = {}, turn = 0;
+  const total = () => groups.reduce((n, g) => n + g.items.length, 0);
+  function idle(text) {
+    const marked = Object.keys(choices).length, out = Object.values(choices).filter((c) => c === 'remove').length;
+    $('status').textContent = `${text ? text + ' ' : ''}${marked} of ${total()} marked${out ? `, ${out} to remove` : ''}`;
+  }
+  async function play(button, name, label, index) {
+    const mine = ++turn;
+    document.querySelectorAll('.playing').forEach((b) => b.classList.remove('playing'));
+    button.classList.add('playing'); $('status').textContent = `Playing: ${label}`;
+    const result = await ipcRenderer.invoke('try:play', name, index);
+    if (mine !== turn) return;
+    button.classList.remove('playing');
+    if (result === 'done') button.classList.add('seen');
+    idle(result === 'done' || result === 'stopped' ? '' : `${label}: ${result}.`);
+  }
+  $('stop').onclick = async () => { ++turn; document.querySelectorAll('.playing').forEach((b) => b.classList.remove('playing')); $('status').textContent = 'Stopping'; const mine = turn; await ipcRenderer.invoke('try:play'); if (mine === turn) idle(); };
+  ipcRenderer.invoke('try:list').then((list) => {
+    ({ groups, choices } = list);
+    for (const g of groups) {
+      const h = make('h2', '', `${g.title} `); h.append(make('span', '', `${g.when}${g.isNew ? ', new' : ''}`)); $('list').append(h);
+      for (const [name, label, hint, plays] of g.items) {
+        const item = make('div', 'item'), top = make('div', 'top'), text = make('div'), choice = make('div', 'choice'), row = make('div', 'plays');
+        text.append(make('div', 'name', label)); if (hint) text.append(make('div', 'hint', hint));
+        choice.setAttribute('role', 'radiogroup'); choice.setAttribute('aria-label', `${label}: keep or remove`);
+        for (const [value, word] of [['keep', 'Keep'], ['remove', 'Remove']]) {
+          const l = make('label'), i = make('input'); i.type = 'radio'; i.name = name; i.value = value; i.checked = choices[name] === value;
+          i.onchange = () => { choices[name] = value; item.classList.toggle('remove', value === 'remove'); ipcRenderer.invoke('try:choose', name, value); if (!document.querySelector('.playing')) idle(); };
+          l.append(i, make('span', '', word)); choice.append(l);
+        }
+        item.classList.toggle('remove', choices[name] === 'remove');
+        plays.forEach(([word], index) => { const b = make('button', '', word); b.dataset.play = `${name}-${index}`; b.onclick = () => play(b, name, plays.length > 1 ? `${label}, ${word.toLowerCase()}` : label, index); row.append(b); });
+        top.append(text, choice); item.append(top, row); $('list').append(item);
+      }
+    }
+    idle();
+  });
+</script>
+</body>
+</html>

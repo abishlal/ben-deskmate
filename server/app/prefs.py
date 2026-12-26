@@ -42,8 +42,9 @@ DEFAULTS = {
     "anim_climbout_enabled": "on",
     "anim_catch_enabled": "on",
     "anim_callrope_enabled": "on",
-    # Christmas: auto (all of December), on or off, and each Christmas animation on or off.
-    "christmas_theme": os.getenv("PET_CHRISTMAS_THEME", "auto"),
+    # The seasonal theme: auto (by the calendar), off, or one season whatever the date. The pet page knows the dates
+    # (web/pet/seasons.js). Each season's parts can be switched on or off below.
+    "season_theme": os.getenv("PET_SEASON_THEME", "auto"),
     "anim_outfit_enabled": "on",
     "anim_snowman_enabled": "on",
     "anim_snowball_enabled": "on",
@@ -53,8 +54,23 @@ DEFAULTS = {
     "anim_sleigh_enabled": "on",
     "anim_snowexit_enabled": "on",
     "anim_snowland_enabled": "on",
+    "anim_nyoutfit_enabled": "on",
+    "anim_confetti_enabled": "on",
+    "anim_fitness_enabled": "on",
+    "anim_smoothie_enabled": "on",
+    "anim_balloons_enabled": "on",
+    "anim_surprise_enabled": "on",
+    "anim_shawl_enabled": "on",
+    "anim_coffee_enabled": "on",
+    "anim_pot_enabled": "on",
+    "anim_cow_enabled": "on",
+    "anim_tricolour_enabled": "on",
+    "anim_kiteride_enabled": "on",
+    "anim_cart_enabled": "on",
 }
-CHRISTMAS_MODES = ("auto", "on", "off")
+SEASON_MODES = ("auto", "off", "christmas", "newyear", "kites")
+# Before there was more than one season the setting was christmas_theme: a choice made then still counts.
+_OLD_CHRISTMAS = {"auto": "auto", "on": "christmas", "off": "off"}
 # The animation settings, by the name the pet page uses for each.
 ANIMATIONS = {key[5:-8]: key for key in DEFAULTS if key.startswith("anim_")}
 DESCRIPTIONS = {
@@ -100,7 +116,9 @@ DESCRIPTIONS = {
     "anim_catch_enabled": "pet animation: catching the rope when let go of next to it, on or off",
     "anim_callrope_enabled": "pet animation: when called, now and then coming down a rope from the top of the screen, "
                              "hanging there asking \"What?\", then jumping down, on or off",
-    "christmas_theme": "the pet's Christmas theme: auto (all of December), on (always) or off",
+    "season_theme": "the pet's seasonal theme: auto (by the calendar: Christmas in December, New Year from 1 to 10 "
+                    "January, kites and Pongal from 11 to 31 January), off (never), or christmas, newyear or kites to show "
+                    "that one whatever the date",
     "anim_outfit_enabled": "Christmas: a felt Santa hat, a knitted scarf and knitted mittens, on or off",
     "anim_snowman_enabled": "Christmas animation: building a snowman in the bottom-left corner, on or off",
     "anim_snowball_enabled": "Christmas animation: a snowball fight, on or off",
@@ -110,11 +128,31 @@ DESCRIPTIONS = {
     "anim_sleigh_enabled": "Christmas entrance: a sleigh flies over and he parachutes down, on or off",
     "anim_snowexit_enabled": "Christmas exit: diving into the snow below the screen or riding off on a sled, on or off",
     "anim_snowland_enabled": "Christmas: a hard landing throws up a puff of powder snow, on or off",
+    "anim_nyoutfit_enabled": "New Year: a party hat from 1 to 3 January, then a gym headband and wristbands, on or off",
+    "anim_confetti_enabled": "New Year: confetti and \"Happy New Year!\" the first time he sees the user in the new year, "
+                             "on or off",
+    "anim_fitness_enabled": "New Year animation: his resolution to get fit, which falls apart from day to day (weights, "
+                            "a skipping rope, yoga, a laddu, a nap), on or off",
+    "anim_smoothie_enabled": "New Year animation: a green smoothie he does not like, on or off",
+    "anim_balloons_enabled": "New Year entrance: floating down under balloons that pop one by one, on or off",
+    "anim_surprise_enabled": "January: a special scene picked for each date, the first thing he does once he sees the user "
+                             "that day, on or off",
+    "anim_shawl_enabled": "Kites and Pongal: a cream cloth with a gold border over his shoulder and a marigold garland, on or off",
+    "anim_coffee_enabled": "Kites and Pongal animation: pouring and sipping filter coffee, on or off",
+    "anim_pot_enabled": "Pongal animation (11 to 22 January): cooking pongal in a clay pot, which boils over, burns or turns "
+                        "out perfect, on or off",
+    "anim_cow_enabled": "Pongal animation (11 to 22 January): a cow that is after his sugarcane, on or off",
+    "anim_tricolour_enabled": "Republic Day animation (25 and 26 January): three paper planes with coloured trails, on or off",
+    "anim_kiteride_enabled": "Kites and Pongal entrance: gliding in under a big kite, on or off",
+    "anim_cart_enabled": "Kites and Pongal exit: riding off on a bullock cart, on or off",
 }
 
 
 def get(key: str) -> str:
-    return db.kv_get(f"pref:{key}") or DEFAULTS[key]
+    value = db.kv_get(f"pref:{key}")
+    if value is None and key == "season_theme":
+        value = _OLD_CHRISTMAS.get(db.kv_get("pref:christmas_theme") or "")
+    return value or DEFAULTS[key]
 
 
 def put(key: str, value: str) -> str:
@@ -150,10 +188,11 @@ def put(key: str, value: str) -> str:
         if not days or any(d not in WEEKDAYS for d in days):
             raise ValueError("List weekdays like mon,wed,thu.")
         value = ",".join(d for d in WEEKDAYS if d in days)
-    elif key == "christmas_theme":
-        value = value.lower()
-        if value not in CHRISTMAS_MODES:
-            raise ValueError("Use auto (all of December), on or off.")
+    elif key == "season_theme":
+        value = value.lower().replace(" ", "").replace("_", "")
+        value = {"kite": "kites", "pongal": "kites", "kitesandpongal": "kites"}.get(value, value)
+        if value not in SEASON_MODES:
+            raise ValueError("Use auto (by the calendar), off, christmas, newyear or kites.")
     elif key.endswith("_enabled") or key == "stay_on_screen":
         if value.lower() not in ("on", "off"):
             raise ValueError("Use on or off.")
@@ -191,15 +230,9 @@ def animations_off() -> list[str]:
     return [name for name, key in ANIMATIONS.items() if not enabled(key)]
 
 
-def christmas_now(at: datetime | None = None) -> bool:
-    """Whether the Christmas theme is showing: always, never, or (auto) all of December."""
-    mode = get("christmas_theme")
-    return mode == "on" or (mode == "auto" and (at or config.now()).month == 12)
-
-
 def is_animation_setting(key: str) -> bool:
-    """A setting the pets need to hear about at once (an animation switch or the Christmas theme)."""
-    return key in ANIMATIONS.values() or key == "christmas_theme"
+    """A setting the pets need to hear about at once (an animation switch or the seasonal theme)."""
+    return key in ANIMATIONS.values() or key == "season_theme"
 
 
 def in_quiet_hours(at: datetime | None = None) -> bool:

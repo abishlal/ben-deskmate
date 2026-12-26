@@ -68,7 +68,12 @@ const GROUPS = [
   ['On screen', ['stay_on_screen']],
   ['Animations', ['anim_rope_enabled', 'anim_ball_enabled', 'anim_read_enabled', 'anim_exercise_enabled', 'anim_plane_enabled',
     'anim_doze_enabled', 'anim_abseil_enabled', 'anim_climbout_enabled', 'anim_catch_enabled', 'anim_callrope_enabled']],
-  ['Christmas', ['christmas_theme', 'anim_outfit_enabled', 'anim_snowman_enabled', 'anim_snowball_enabled', 'anim_cocoa_enabled',
+  ['Seasonal theme', ['season_theme', 'anim_surprise_enabled']],
+  ['New Year (1 to 10 January)', ['anim_nyoutfit_enabled', 'anim_confetti_enabled', 'anim_fitness_enabled',
+    'anim_smoothie_enabled', 'anim_balloons_enabled']],
+  ['Kites and Pongal (11 to 31 January)', ['anim_shawl_enabled', 'anim_coffee_enabled', 'anim_pot_enabled',
+    'anim_cow_enabled', 'anim_tricolour_enabled', 'anim_kiteride_enabled', 'anim_cart_enabled']],
+  ['Christmas (December)', ['anim_outfit_enabled', 'anim_snowman_enabled', 'anim_snowball_enabled', 'anim_cocoa_enabled',
     'anim_sled_enabled', 'anim_skate_enabled', 'anim_sleigh_enabled', 'anim_snowexit_enabled',
     'anim_snowland_enabled']],
   ['You and your day', ['user_name', 'work_start', 'work_end']],
@@ -93,7 +98,12 @@ const LABELS = {
   anim_exercise_enabled: 'Jumping jacks and dance', anim_plane_enabled: 'Paper plane', anim_doze_enabled: 'Dozing at night',
   anim_abseil_enabled: 'Abseil entrance', anim_climbout_enabled: 'Climb-out exit', anim_catch_enabled: 'Rope catch',
   anim_callrope_enabled: 'Rope when called',
-  christmas_theme: 'Christmas theme', anim_outfit_enabled: 'Christmas outfit', anim_snowman_enabled: 'Building a snowman',
+  season_theme: 'Theme', anim_nyoutfit_enabled: 'Party hat and headband', anim_confetti_enabled: 'Confetti for the new year',
+  anim_fitness_enabled: 'Getting fit', anim_smoothie_enabled: 'Green smoothie',
+  anim_balloons_enabled: 'Balloon entrance', anim_surprise_enabled: 'A special scene each day', anim_shawl_enabled: 'Shoulder cloth and garland',
+  anim_coffee_enabled: 'Filter coffee', anim_pot_enabled: 'Pongal pot', anim_cow_enabled: 'The cow and the sugarcane',
+  anim_tricolour_enabled: 'Republic Day paper planes', anim_kiteride_enabled: 'Kite entrance', anim_cart_enabled: 'Bullock cart exit',
+  anim_outfit_enabled: 'Christmas outfit', anim_snowman_enabled: 'Building a snowman',
   anim_snowball_enabled: 'Snowball fight', anim_cocoa_enabled: 'Hot cocoa', anim_sled_enabled: 'Sledding',
   anim_skate_enabled: 'Ice skating', anim_sleigh_enabled: 'Sleigh entrance',
   anim_snowexit_enabled: 'Snow dive and sled exits', anim_snowland_enabled: 'Powder snow landing',
@@ -114,7 +124,20 @@ const HINTS = {
   preferred_rooms: 'When you book a meeting without naming a room, the first of these that is free is used, in this order (parts of the room names, separated by commas). If none is free, any other free room is used.',
   least_preferred_rooms: 'Rooms booked only when no other room is free (parts of the room names, separated by commas).',
   office_days: 'Used when silent mode is set to office days, between the work hours under "You and your day".',
-  christmas_theme: 'Auto: from 1 to 31 December. On: all year. Off: never. The switches below pick which parts he does.',
+  season_theme: 'By the calendar: Christmas in December, New Year from 1 to 10 January, kites and Pongal from 11 to 31 January. Or pick one to see it whatever the date. The switches below pick which parts he does.',
+  anim_surprise_enabled: 'In January, with Stay on screen on: the first thing he does once he sees you that day is the scene picked for that date.',
+  anim_shawl_enabled: 'A cream cloth with a gold border over one shoulder, and a garland of marigolds.',
+  anim_coffee_enabled: 'With Stay on screen on: he sits, pours his filter coffee from high up and sips it. It replaces his late-night mug too.',
+  anim_pot_enabled: 'With Stay on screen on, daytime, 11 to 22 January: he cooks pongal in a clay pot. It boils over (as it should), burns, or turns out perfect.',
+  anim_cow_enabled: 'With Stay on screen on, daytime, 11 to 22 January: he has sugarcane, and a cow with painted horns has noticed.',
+  anim_tricolour_enabled: 'With Stay on screen on, daytime, 25 and 26 January: three paper planes loop the loop with coloured trails.',
+  anim_kiteride_enabled: 'The morning briefing and meeting follow-ups: he glides in hanging from a big kite. Off: the red umbrella.',
+  anim_cart_enabled: 'Now and then when he leaves: a bullock cart gives him a lift off the edge of the screen.',
+  anim_nyoutfit_enabled: 'A party hat from 1 to 3 January, then a gym headband and wristbands.',
+  anim_confetti_enabled: 'The first time he sees you in the new year he pulls a party popper and says "Happy New Year!". Once a year.',
+  anim_fitness_enabled: 'With Stay on screen on, daytime: his resolution to get fit. Each day goes a little worse: weights, a skipping rope, yoga, a laddu, a nap, and off the list.',
+  anim_smoothie_enabled: 'With Stay on screen on: he sits with a healthy green smoothie and pulls a face at every sip. It replaces his late-night mug too.',
+  anim_balloons_enabled: 'The morning briefing and meeting follow-ups: he floats down under balloons that pop one by one. Off: the red umbrella.',
   anim_outfit_enabled: 'A soft felt Santa hat whose tip flops about, a chunky knitted scarf that flaps when you carry him, and knitted mittens.',
   anim_snowman_enabled: 'With Stay on screen on: snow settles in the bottom-left corner; he rolls balls through it that grow as they pick up snow, stacks a snowman and admires it. It melts away after a while.',
   anim_snowball_enabled: 'With Stay on screen on, daytime: he throws snowballs off the edge of the screen and gets one back in the face.',
@@ -133,9 +156,9 @@ function control(key, value) {
     return `<div class="seg" role="radiogroup" aria-label="Silent mode">${[['off', 'Off'], ['on', 'On'], ['office_days', 'Office days']]
       .map(([v, t]) => `<label><input type="radio" name="silent_mode" value="${v}" ${value === v ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
   }
-  if (key === 'christmas_theme') {
-    return `<div class="seg" role="radiogroup" aria-label="Christmas theme">${[['auto', 'Auto (December)'], ['on', 'On'], ['off', 'Off']]
-      .map(([v, t]) => `<label><input type="radio" name="christmas_theme" value="${v}" ${value === v ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
+  if (key === 'season_theme') {
+    return `<div class="seg" role="radiogroup" aria-label="Seasonal theme">${[['auto', 'By the calendar'], ['newyear', 'New Year'], ['kites', 'Kites and Pongal'], ['christmas', 'Christmas'], ['off', 'Off']]
+      .map(([v, t]) => `<label><input type="radio" name="season_theme" value="${v}" ${value === v ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
   }
   if (key === 'office_days') {
     const on = value.split(',');
@@ -162,7 +185,7 @@ function field(key) {
 function read(key) {
   const box = document.querySelector(`.field[data-key="${key}"]`);
   if (key === 'silent_mode') return box.querySelector('input:checked')?.value || 'off';
-  if (key === 'christmas_theme') return box.querySelector('input:checked')?.value || 'auto';
+  if (key === 'season_theme') return box.querySelector('input:checked')?.value || 'auto';
   if (key === 'office_days') return [...box.querySelectorAll('input:checked')].map((i) => i.value).join(',');
   const input = $('f-' + key);
   return input.type === 'checkbox' ? (input.checked ? 'on' : 'off') : input.value;
@@ -186,7 +209,7 @@ function render() {
       "silent mode on" / "silent mode off". On an office day those switch it for that day only.</p>` : ''}
     ${name === 'On screen' ? `<p class="ways">Also: the tray menu, or say "stay on screen" / "turn off stay on screen".</p>` : ''}
     ${name === 'Animations' ? `<p class="ways">He changes at once. Walking, sitting, coding and yawning always stay.</p>` : ''}
-    ${name === 'Christmas' ? `<p class="ways">Only while the Christmas theme is showing. He changes at once.</p>` : ''}
+    ${/^(New Year|Christmas) /.test(name) ? `<p class="ways">Only while this theme is showing. He changes at once.</p>` : ''}
     ${keys.filter((k) => k in data.values).map(field).join('')}</section>`).join('');
   showSilent();
   document.querySelectorAll('.field').forEach((box) => {

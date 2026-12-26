@@ -71,9 +71,9 @@ body.browser #stage { bottom: 40px; }
 
 /* --- Christmas (pet.js) --- */
 #snowback, #snowfront { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; }
-.xmas { position: absolute; left: 0; bottom: 0; pointer-events: none; overflow: visible; transition: opacity .45s; }
-.xmas[hidden] { display: none; }
-.xmas.gone { opacity: 0; }
+.seasonal { position: absolute; left: 0; bottom: 0; pointer-events: none; overflow: visible; transition: opacity .45s; }
+.seasonal[hidden] { display: none; }
+.seasonal.gone { opacity: 0; }
 #ice {
   bottom: -1px; height: 11px; border-radius: 6px; border: 1px solid #5f9ec6;
   background: linear-gradient(#f2fbff, #b4def5 45%, #78b4da);
@@ -102,6 +102,50 @@ body.browser #stage { bottom: 40px; }
 #chute .lines { fill: none; stroke: #6b6f78; stroke-width: 1; }
 #pet.chute #chute { display: block; animation: sway 2.2s ease-in-out infinite; }
 #pet.chute #bubble { visibility: hidden; }
+
+/* --- New Year (pet.js) --- */
+#festive { position: absolute; left: 0; bottom: 0; pointer-events: none; }
+#mat { bottom: -1px; width: 170px; height: 7px; border-radius: 3px; background: linear-gradient(#b08cf0, #7d55cc 60%, #5f3ca8); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+#mat::after { content: ""; position: absolute; right: -3px; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(#5f3ca8 25%, #9a74e0 30% 55%, #6b45b8 60%); }
+/* the balloons: shown while he floats down; each one bursts on the way */
+#balloons { position: absolute; left: 10px; top: -100px; display: none; pointer-events: none; overflow: visible; transform-origin: 70px 145px; }
+#pet.ballooning #balloons { display: block; animation: sway 2.4s ease-in-out infinite; }
+#pet.ballooning #bubble { visibility: hidden; }
+#balloons .string { fill: none; stroke: #7a7f89; stroke-width: 1; }
+#balloons .skin { fill: var(--c); stroke: rgba(0,0,0,.18); stroke-width: 1; }
+#balloons g:nth-child(1) { --c: #e0457b; } #balloons g:nth-child(2) { --c: #2f55d4; } #balloons g:nth-child(3) { --c: #ffc62e; }
+#balloons g:nth-child(4) { --c: #35b56a; } #balloons g:nth-child(5) { --c: #ff7a2f; }
+#balloons g { transform-box: fill-box; transform-origin: 50% 30%; }
+#balloons g.popped { animation: pop .16s ease-out forwards; }
+@keyframes pop { 0% { transform: scale(1); } 60% { transform: scale(1.35); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
+
+/* --- Kites and Pongal (pet.js) --- */
+#sky { position: absolute; left: 0; bottom: 0; pointer-events: none; }
+#pot { transform-origin: 42px 112px; }
+#pot .clay { fill: #b4562c; stroke: #7e3719; stroke-width: 1.2; } #pot .shine { fill: none; stroke: #e39a72; stroke-width: 4; stroke-linecap: round; opacity: .7; }
+#pot .rim { fill: #8a3e1d; stroke: #d07a4c; stroke-width: 3; } #pot .brick { fill: #a63e2b; stroke: #6f2719; stroke-width: 1; }
+#pot .kolam { fill: none; stroke: #fff8ea; stroke-width: 1.6; } #pot .dots circle { fill: #fff8ea; }
+#pot .turmeric circle { fill: #ffb81c; stroke: #d98a00; stroke-width: .8; } #pot .green { fill: #4f9a35; }
+/* (pet.js moves the flames and legs itself, a few times a second: a running CSS animation redraws the window 60 times a second) */
+#pot .fire { transform-origin: 42px 106px; transform: scale(1, var(--flame, 1)) skewX(var(--lean, 0deg)); opacity: 0; transition: opacity .4s; }
+#pot.lit .fire { opacity: 1; } #pot .flame { fill: #ff7a1a; } #pot .flame.core { fill: #ffd84a; }
+#pot .foam { transform-origin: 42px 38px; transform: scaleY(var(--foam, 0)); } #pot .foam path { fill: #fffaf0; stroke: #e3d5bb; stroke-width: 1; }
+#pot .drip { fill: #fffaf0; stroke: #e3d5bb; stroke-width: 1; clip-path: inset(0 0 calc(100% - var(--drip, 0) * 100%) 0); }
+#pot.burnt .foam path { fill: #2b2320; stroke: #16110f; }
+#cow { transform-origin: 80px 112px; } #cart { transform-origin: 128px 112px; }
+.ox .hide { fill: #f6ecd9; stroke: #b59f7c; stroke-width: 1.2; stroke-linejoin: round; } .ox .patch { fill: #a9683a; opacity: .85; }
+.ox .leg { fill: #f6ecd9; stroke: #b59f7c; stroke-width: 1; transform-box: fill-box; transform-origin: 50% 0; transform: rotate(calc(var(--step, 0) * 15deg)); }
+.ox .leg.b { transform: rotate(calc(var(--step, 0) * -15deg)); } .ox .far { filter: brightness(.8); }
+.ox .tail { fill: none; stroke: #cbb692; stroke-width: 4; stroke-linecap: round; } .ox .tuft { fill: #5b3a22; }
+.ox .muzzle { fill: #e2a796; } .ox .dark { fill: #2a1d14; } .ox .glint { fill: #fff; } .ox .tilak { fill: #d3202c; } .ox .ear { fill: #e6cfae; stroke: #b59f7c; stroke-width: 1; }
+.ox .horn { fill: none; stroke: #2f6fd6; stroke-width: 5.5; stroke-linecap: round; } .ox .tip { fill: none; stroke: #e0332f; stroke-width: 5.5; stroke-linecap: round; }
+.ox .garland circle { fill: #ff8a14; } .ox .garland circle:nth-child(even) { fill: #ffc927; } .ox .bell { fill: #e2b13c; stroke: #96700f; stroke-width: 1; }
+.ox .oxhead { transform-origin: 116px 44px; transform: rotate(var(--nod, 0deg)); }
+.ox .cane { display: none; } .fed .cane { display: block; }
+.ox .stick { stroke: #82406f; stroke-width: 6; stroke-linecap: round; } .ox .joint { stroke: #e0d29a; stroke-width: 2; } .ox .leaf { fill: #4f9a35; }
+#cart .bed { fill: #9a5b2c; stroke: #5f3517; stroke-width: 1.2; } #cart .rail, #cart .shaft { fill: none; stroke: #7a441e; stroke-width: 4; stroke-linecap: round; } #cart .fringe { fill: #ffb81c; }
+#cart .tyre { fill: none; stroke: #6a3a18; stroke-width: 6; } #cart .spokes { stroke: #b5733c; stroke-width: 3.4; } #cart .hub { fill: #e0332f; stroke: #6a3a18; stroke-width: 2; }
+#cart .wheel { transform-origin: 48px 84px; transform: rotate(var(--roll, 0deg)); }
 
 /* --- drag and throw --- */
 body.lifted #stage { top: 0; height: auto; }

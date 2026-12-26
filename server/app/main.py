@@ -578,7 +578,7 @@ async def websocket(ws: WebSocket) -> None:
                         "silent": prefs.silent_now(),
                         # None until it was ever stored, so the pet can hand over the value it kept itself before
                         "stay": prefs.enabled("stay_on_screen") if prefs.is_set("stay_on_screen") else None,
-                        "animations_off": prefs.animations_off(), "christmas": prefs.get("christmas_theme")})
+                        "animations_off": prefs.animations_off(), "season": prefs.get("season_theme")})
     flush = asyncio.create_task(hub.flush_outbox())
     turn: asyncio.Task | None = None
     audio_meta: dict = {}

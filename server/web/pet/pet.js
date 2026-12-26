@@ -52,7 +52,8 @@
     pet.className = anim + (facingLeft ? ' left' : '') + (present ? '' : ' away') + (window.ben3d ? ' three' : '')
       + (held || flying ? ' physics' : '') + (lifting ? ' lifting' : '')
       + (instant ? ' instant' : '') + (entrance && entrance.kind === 'umbrella' ? ' floating' : '') + (offEdge ? ' off-edge' : '')
-      + (activity && activity.fx ? ' fx' : '') + (entrance && entrance.kind === 'sleigh' && entrance.phase === 'float' ? ' chute' : '');
+      + (activity && activity.fx ? ' fx' : '') + (entrance && entrance.kind === 'sleigh' && entrance.phase === 'float' ? ' chute' : '')
+      + (entrance && entrance.kind === 'balloons' && entrance.phase !== 'fall' ? ' ballooning' : '');
   }
   // While he is held, flying or dizzy the drag-and-throw code owns the animation; the rest waits (recover() catches up).
   function setAnim(name, force = false) { if (!force && (held || flying || stunned)) return; anim = name; paint(); }
@@ -76,7 +77,9 @@
   const MOVING = new Set(['talk', 'wave', 'held', 'fly', 'dizzy', 'look', 'climb', 'float', 'peek', 'walk', 'run', 'water', 'sip',
     'stretch', 'watch', 'clipboard', 'happy', 'startle', 'yawn', 'hang', 'hangwave', 'slide', 'drop', 'crouch', 'kick',
     'jacks', 'dance', 'plane', 'scoop', 'push', 'pat', 'lift', 'carrot', 'tophat', 'throw', 'splat', 'shake', 'laugh', 'cocoa',
-    'sled', 'slip', 'skate', 'spin', 'dive']);
+    'sled', 'slip', 'skate', 'spin', 'dive', 'popper', 'resolve', 'crossoff', 'curl', 'flex', 'skiprope', 'tangled', 'tree', 'topple',
+    'snack', 'smoothie', 'light', 'sooty', 'cheer', 'tug', 'dangle', 'sad', 'coffee', 'stir', 'eat',
+    'canestick', 'caneface', 'stroke', 'salute', 'ride']);
   // Things he does on his own while he stays on screen (besides wandering, sitting, coding and yawning).
   const ACTIVITIES = new Set(['ropeplay', 'ball', 'read', 'jacks', 'dance', 'plane', 'doze']);
   const HANDS_UP = 100;  // px from his feet up to his hands when they are above his head (hanging from a rope)
@@ -104,24 +107,54 @@
   const animOn = (name) => !animOff.has(ANIM_FOR[name] || name);
   const rope = $('rope'), umbrella = $('umbrella'), ballEl = $('ball'), planeEl = $('plane'), fx = $('fx');
 
-  // ---- Christmas: the theme is "auto" (all of December), "on" or "off" (settings page); each part has its own switch.
-  let christmasMode = 'auto';
-  const XMAS_ACTS = new Set(['snowman', 'snowball', 'cocoa', 'sled', 'skate']);
-  for (const k of XMAS_ACTS) ACTIVITIES.add(k);
-  const xmas = () => christmasMode === 'on' || (christmasMode === 'auto' && new Date().getMonth() === 11);
+  // ---- Seasonal themes: "auto" (by the calendar, seasons.js), "off", or the name of one (settings page); each part of
+  // a season has its own switch.
+  let seasonMode = 'auto';
+  const seasons = window.seasons;
+  const season = () => seasons.current(seasonMode);
+  // The things he does on his own that belong to a season.
+  const SEASON_ACTS = { snowman: 'christmas', snowball: 'christmas', cocoa: 'christmas', sled: 'christmas', skate: 'christmas',
+    greet: 'newyear', fitness: 'newyear', smoothie: 'newyear',
+    coffee: 'kites', pot: 'kites', cow: 'kites', planes: 'kites' };
+  for (const k of Object.keys(SEASON_ACTS)) ACTIVITIES.add(k);
+  ANIM_FOR.greet = 'confetti'; ANIM_FOR.planes = 'tricolour';
+  const xmas = () => season() === 'christmas';
   const xmasOn = (name) => xmas() && fancy() && animOn(name);
+  const newYearOn = (name) => season() === 'newyear' && fancy() && animOn(name);
+  const kitesOn = (name) => season() === 'kites' && fancy() && animOn(name);
+  /** What he wears, and what is in his late-night mug. */
+  function dress(ben) {
+    const now = season();
+    if (now === 'christmas') ben.setOutfit(animOn('outfit') ? 'christmas' : null, animOn('outfit') ? 'cocoa' : null);
+    else if (now === 'newyear') ben.setOutfit(!animOn('nyoutfit') ? null : activity && activity.kind === 'greet' ? 'party' : seasons.newYearOutfit(), animOn('smoothie') ? 'smoothie' : null);
+    else if (now === 'kites') ben.setOutfit(animOn('shawl') ? 'pongal' : null, animOn('coffee') ? 'coffee' : null);
+    else ben.setOutfit(null);
+  }
   const snowEl = { ice: $('ice'), sled: $('sled'), sleigh: $('sleigh') };
   const snow = window.snow;   // snow.js: the snow on the ground, snowballs, the snowman and powder, drawn on canvases
   let snowman = null;     // { x, built } the snowman he built: it stands a while, then melts away with its snow
   let outfitAt = 0;
-  /** Show a Christmas prop at x (its left edge) and y (up from the floor), facing right or (flip) left. */
+  const partyEl = { mat: $('mat'), pot: $('pot'), cow: $('cow'), cart: $('cart') };
+  partyEl.cart.querySelector('.ox').innerHTML = partyEl.cow.querySelector('.ox').innerHTML;   // the same animal pulls the cart
+  const balloons = [...document.querySelectorAll('#balloons g')];
+  const festive = window.festive;   // festive.js: confetti, steam and smoke on a canvas
+  const sky = window.sky;           // sky.js: the kite he comes in on, and the three-coloured paper planes
+  /** Show a seasonal prop at x (its left edge) and y (up from the floor), facing right or (flip) left. */
   // (several are SVG elements, which have the hidden attribute but not the .hidden property)
   const isHidden = (e) => e.hasAttribute('hidden');
   function putEl(e, x, y = 0, flip = false, extra = '') {
     if (isHidden(e) || e.classList.contains('gone')) { clearTimeout(e._fade); e.classList.remove('gone'); e.toggleAttribute('hidden', false); }
     e.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px)${flip ? ' scaleX(-1)' : ''}${extra ? ' ' + extra : ''}`;
   }
-  /** Fade a Christmas prop out (or hide it at once). */
+  /** The legs and head of the ox (the cow, or the one before the cart), 25 times a second at most. */
+  function stepOx(e, now, { walking = false, munching = false } = {}) {
+    if (now - (e._ox || 0) < 40) return false;
+    e._ox = now;
+    e.style.setProperty('--step', walking ? Math.sin(now / 150).toFixed(2) : '0');
+    e.style.setProperty('--nod', munching ? `${(1 + Math.sin(now / 95) * 3).toFixed(1)}deg` : '0deg');
+    return true;
+  }
+  /** Fade a seasonal prop out (or hide it at once). */
   function dropEl(e, now = false) {
     if (isHidden(e)) return;
     clearTimeout(e._fade);
@@ -129,10 +162,10 @@
     e.classList.add('gone');
     e._fade = setTimeout(() => { e.toggleAttribute('hidden', true); e.classList.remove('gone'); }, 480);
   }
-  /** Everything Christmas off the screen (he has gone), the snowman and the snow too. */
-  function clearSnow() {
-    for (const e of Object.values(snowEl)) dropEl(e, true);
-    snow.clear(); snowman = null;
+  /** Everything seasonal off the screen (he has gone), the snowman and the snow too. */
+  function clearSeason() {
+    for (const e of [...Object.values(snowEl), ...Object.values(partyEl)]) dropEl(e, true);
+    snow.clear(); snowman = null; festive.clear(); sky.clear();
   }
   const night = () => { const h = new Date().getHours(); return h >= NIGHT_FROM || h < NIGHT_UNTIL; };
   const home = () => Math.max(0, innerWidth - HOME_FROM_RIGHT);
@@ -166,7 +199,8 @@
     } else {
       setLift(true);
       y = topY() + (cameBy === 'rope' ? 170 : cameBy === 'abseil' || cameBy === 'ask' ? 30 : cameBy === 'sleigh' ? 200 : 110);
-      entrance.state = cameBy === 'rope' ? 'climb' : cameBy === 'abseil' || cameBy === 'ask' ? 'slide' : cameBy === 'sleigh' ? 'hang' : 'float';
+      if (cameBy === 'balloons') for (const b of balloons) b.classList.remove('popped');
+      entrance.state = cameBy === 'rope' ? 'climb' : cameBy === 'abseil' || cameBy === 'ask' ? 'slide' : cameBy === 'sleigh' ? 'hang' : cameBy === 'kiteride' ? 'dangle' : 'float';
     }
     place(); paint();
   }
@@ -266,6 +300,28 @@
       y = Math.max(0, y - speed * dt);
       x = e.x0 + Math.sin(s * 1.7) * 22;
       if (y <= 0) { squash(300, now); x = e.x0; endEntrance(now); }
+    } else if (e.kind === 'balloons') {   // drifting down under five balloons; they pop one by one, and he drops the last bit
+      if (e.phase === 'start') { e.phase = 'float'; e.x0 = x; e.popped = 0; e.vy = 0; }
+      if (e.phase === 'float') {
+        while (e.popped < balloons.length && y < [230, 180, 140, 105, 70][e.popped]) balloons[e.popped++].classList.add('popped');
+        y = Math.max(0, y - 220 * Math.min(1, 0.35 + y / 300) * (1 + e.popped * 0.14) * dt);
+        x = e.x0 + Math.sin(s * 1.6) * 24;
+        if (e.popped === balloons.length) { e.phase = 'fall'; e.state = 'drop'; paint(); }
+      } else {
+        e.vy -= GRAVITY * 0.6 * dt; y = Math.max(0, y + e.vy * dt);
+        if (y <= 0) { squash(480, now); endEntrance(now); }
+      }
+    } else if (e.kind === 'kiteride') {   // hanging from a big kite, he glides in from the side with more room
+      if (e.phase === 'start') {
+        e.phase = 'glide'; e.x0 = x; e.top = Math.max(1, y); e.side = x + 60 > area().width / 2 ? -1 : 1;
+        sky.open(x + 60 + e.side * 170, 760); facingLeft = e.side > 0;
+        e.k = sky.kite({ design: Math.floor(Math.random() * sky.DESIGNS), size: 1.6, sag: 2, x, y });
+      }
+      y = Math.max(0, y - 215 * Math.min(1, 0.35 + y / 300) * dt);
+      x = e.x0 + e.side * 260 * ease(y / e.top) + Math.sin(s * 1.5) * 16 * Math.min(1, y / 120);
+      const at = handAt('right');
+      e.k.hand = at; e.k.x = at.x - 12 + Math.sin(s * 1.3) * 9; e.k.y = at.y + 112 + 50 * Math.min(1, y / 150); e.k.a = Math.sin(s * 1.3) * 0.13 - e.side * 0.14;
+      if (y <= 0) { squash(340, now); x = e.x0; e.k.fading = true; endEntrance(now); }
     } else if (e.kind === 'sleigh') {     // a sleigh flies across the top; he drops from it under a parachute
       const W = area().width, fromLeft = e.fromLeft ?? (e.fromLeft = x + 60 > W / 2), dir = fromLeft ? 1 : -1;
       if (e.phase === 'start') { e.sx = fromLeft ? -200 : W + 10; e.phase = 'fly'; e.x0 = x; }
@@ -295,7 +351,7 @@
     const kind = entrance && entrance.kind;
     entrance = null; stroll = null;
     if (kind === 'abseil') retractRope(now); else hideRope();
-    if (kind === 'rope' || kind === 'umbrella' || kind === 'sleigh' || kind === 'ask') setLift(false);
+    if (['rope', 'umbrella', 'sleigh', 'ask', 'balloons', 'kiteride'].includes(kind)) setLift(false);
     intro = act ? null : { state: 'wave', until: now + 1300 };
     paint(); place();
   }
@@ -304,12 +360,15 @@
   function abortMotion() {
     const wasLifted = entrance && entrance.kind !== 'peek';
     if (exiting && exiting.kind === 'sledoff') dropEl(snowEl.sled);
+    if (exiting && exiting.kind === 'cart') dropEl(partyEl.cart);
+    if (entrance && entrance.k) sky.fade();
     entrance = null; exiting = null; stroll = null; hideRope(); dropEl(snowEl.sleigh);
     if (wasLifted && !held && !flying && y <= 0) setLift(false);
     paint();
   }
 
-  function leave() {
+  /** wanted: a way to leave, for trying one out. */
+  function leave(wanted) {
     if (settings.stay || !present || exiting) return;
     if (!fancy() || held || flying || stunned) { hide(); return; }
     const now = performance.now();
@@ -321,6 +380,8 @@
     let how = cameBy === 'peek' ? 'walk' : cameBy === 'rope' ? pick(['walk', 'hop', ...climb]) : pick(['wave', 'wave', ...climb]);
     // December: now and then he dives head first into the snow below the screen, or rides off the screen on a sled
     if (cameBy !== 'peek' && xmasOn('snowexit') && Math.random() < 0.45) how = pick(['snowdive', 'sledoff']);
+    if (cameBy !== 'peek' && kitesOn('cart') && Math.random() < 0.4) how = 'cart';   // January: a bullock cart gives him a lift home
+    if (typeof wanted === 'string') how = wanted;
     const W = area().width, roomy = x + 60 < W / 2 ? 1 : -1;
     if (how === 'snowdive') {
       exiting = { kind: 'snowdive', phase: 'crouch', t0: now, state: 'crouch', dir: roomy };
@@ -328,6 +389,9 @@
     } else if (how === 'sledoff') {
       exiting = { kind: 'sledoff', phase: 'sled', t0: now, state: 'idle', dir: -roomy, v: 40 };   // off the nearer edge
       facingLeft = roomy > 0;
+    } else if (how === 'cart') {
+      exiting = { kind: 'cart', phase: 'come', t0: now, state: 'look', dir: -roomy, v: 0, roll: 0 };
+      facingLeft = roomy < 0;   // looking out for it: it comes from the side with more room
     } else if (how === 'climb') {
       exiting = { kind: 'climb', phase: 'drop', t0: now, state: 'look', rx: x + 57 };
       setLift(true);
@@ -392,6 +456,25 @@
       if (e.phase === 'sled') place();
       return;
     }
+    if (e.kind === 'cart') {              // a bullock cart comes along, he hops on the back and waves until he is off the screen
+      const W = area().width, cart = partyEl.cart, seat = e.dir > 0 ? 48 : 256 - 48;   // the middle of the cart's floor
+      const roll = (px) => { e.roll += e.dir * px / 25 * 57.3; cart.style.setProperty('--roll', `${(e.roll * e.dir).toFixed(1)}deg`); };
+      if (e.phase === 'come') {
+        const away = 250 * (1 - ease(s / 1.7));
+        if (isHidden(cart)) { putEl(cart, 0); cart.classList.add('gone'); cart.getBoundingClientRect(); }   // (fades in: it did not come from the edge)
+        putEl(cart, x + 60 - seat - e.dir * away, 0, e.dir < 0); roll(e.away === undefined ? 0 : e.away - away); e.away = away; stepOx(cart, now, { walking: s < 1.6 });
+        if (s > 1.7) { facingLeft = e.dir < 0; e.phase = 'on'; e.t0 = now; e.state = 'crouch'; }
+      } else if (e.phase === 'on') {
+        y = 50 * ease(s / 0.35) + Math.sin(Math.min(1, s / 0.35) * Math.PI) * 14; if (s > 0.2) e.state = 'ride';
+        if (s > 0.7) { e.phase = 'ride'; e.t0 = now; }
+      } else {
+        e.v = Math.min(150, e.v + 140 * dt); x += e.dir * e.v * dt; y = 50 + Math.abs(Math.sin(s * 7)) * 1.6; roll(e.v * dt); stepOx(cart, now, { walking: true });
+        putEl(cart, x + 60 - seat, 0, e.dir < 0);
+      }
+      place();
+      if (x <= -135 || x >= W - 120 + 135) { dropEl(cart, true); hide(true); }
+      return;
+    }
     if (e.kind === 'hop') {               // a hop up, and down he goes behind the taskbar
       y = Math.max(0, Math.sin(Math.min(1, s / 0.45) * Math.PI) * 45);
       place();
@@ -405,8 +488,9 @@
     exiting = null; stroll = null;
     if (e.kind === 'climb') { retractRope(performance.now()); if (y > 0) dropFrom(); }
     if (e.kind === 'sledoff') dropEl(snowEl.sled);
-    if (e.kind === 'hop' || e.kind === 'snowdive' || e.kind === 'sledoff') { y = 0; place(); }
-    if (e.kind === 'walk' || e.kind === 'sledoff') { const to = Math.min(Math.max(0, x), Math.max(0, area().width - 120)); facingLeft = to < x; stroll = { to, speed: 150, done: null }; }
+    if (e.kind === 'cart') dropEl(partyEl.cart);
+    if (e.kind === 'hop' || e.kind === 'snowdive' || e.kind === 'sledoff' || e.kind === 'cart') { y = 0; place(); }
+    if (e.kind === 'walk' || e.kind === 'sledoff' || (e.kind === 'cart' && e.phase === 'ride')) { const to = Math.min(Math.max(0, x), Math.max(0, area().width - 120)); facingLeft = to < x; stroll = { to, speed: 150, done: null }; }
     paint();
   }
 
@@ -415,7 +499,7 @@
     const wasLifted = lifted && !held && !flying;
     entrance = null; exiting = null; stroll = null; act = null; oneShot = null; intro = null; hideRope();
     activity = null; spareRope = null; ballObj = null; stepBall(0);
-    clearSnow();
+    clearSeason();
     if (offstage) flash();
     present = false; offEdge = false;
     if (offstage || wasLifted) y = 0;
@@ -483,10 +567,7 @@
       ben.setSpeaking(playing);
       ben.setFacing(facingLeft ? -1 : 1);
       if (ben.setNight) ben.setNight(night());
-      if (ben.setOutfit && now > outfitAt) {   // December: dressed for Christmas
-        outfitAt = now + 2000;
-        ben.setOutfit({ on: xmas() && animOn('outfit') });
-      }
+      if (ben.setOutfit && now > outfitAt) { outfitAt = now + 2000; dress(ben); }   // dressed for the season
       if (now - lookAt > 4000) { lookX *= 0.9; lookY *= 0.9; }   // the pointer went still or away: back to looking ahead
       ben.setLook(lookX, lookY);
     }
@@ -522,7 +603,7 @@
   function place() {
     const max = Math.max(0, area().width - 120);
     // Peeking in or walking off, he may be partly past an edge of the screen.
-    const pastEdge = (entrance && entrance.kind === 'peek') || (exiting && (exiting.kind === 'walk' || exiting.kind === 'sledoff'))
+    const pastEdge = (entrance && entrance.kind === 'peek') || (exiting && (exiting.kind === 'walk' || exiting.kind === 'sledoff' || exiting.kind === 'cart'))
       || (stroll && (stroll.to > max || stroll.to < 0));
     x = pastEdge ? Math.min(max + 140, Math.max(-140, x)) : Math.min(max, Math.max(0, x));
     const beyond = x > max + 1 || x < -1;
@@ -539,6 +620,7 @@
   /** What he does next while on screen with nothing to do (stay mode): wander, sit, code a bit, yawn, or one of
       the activities (rope climbing, a ball, a book, jumping jacks, a dance, a paper plane, a nap). */
   function decide(now) {
+    if (special(now)) return;   // the scene of the day comes first
     const late = night(), can = fancy() ? 1 : 0;
     const options = late
       ? [['walk', 15], ['sit', 14], ['yawn', 10], ['idle', 6], ['doze', 22 * can], ['read', 14 * can], ['ropeplay', 6 * can], ['plane', 5 * can]]
@@ -548,6 +630,16 @@
       options.push(...(late ? [['cocoa', 16 * can], ['snowman', 5 * can]]
         : [['snowman', 9 * can], ['snowball', 8 * can], ['cocoa', 6 * can], ['sled', 7 * can], ['skate', 7 * can]]));
       for (const o of options) if (o[0] === 'snowman' && snowman) o[1] = 0;   // one snowman at a time
+    }
+    if (season() === 'newyear') {   // his resolution of the day, and that smoothie
+      const today = seasons.resolution();
+      options.push(...(late ? [['smoothie', 14 * can], ['fitness', today === 'nap' ? 14 * can : 0]]
+        : [['fitness', 22 * can], ['smoothie', 9 * can]]));
+    }
+    if (season() === 'kites') {   // coffee, and until the 22nd the Pongal pot and the cow
+      const pongal = seasons.pongal() ? 1 : 0;
+      options.push(...(late ? [['coffee', 18 * can]]
+        : [['coffee', 12 * can], ['pot', 14 * can * pongal], ['cow', 13 * can * pongal], ['planes', seasons.republicDay() ? 14 * can : 0]]));
     }
     for (const o of options) if (ACTIVITIES.has(o[0]) && !animOn(o[0])) o[1] = 0;   // switched off on the settings page
     let choice = 'idle';
@@ -577,18 +669,19 @@
     const dir = x + 60 < area().width / 2 ? 1 : -1;   // towards the side with more room
     const r = Math.random();
     activity = { kind, phase: 'start', t0: now, state: 'idle', dir,
-      until: now + ({ read: 12000 + r * 8000, doze: 15000 + r * 15000, jacks: 4300, dance: 6500, cocoa: 11000 + r * 8000 }[kind] || 0) };
+      until: now + ({ read: 12000 + r * 8000, doze: 15000 + r * 15000, jacks: 4300, dance: 6500, cocoa: 11000 + r * 8000, smoothie: 12600 + Math.round(r) * 6500, coffee: 9000 + Math.round(r) * 9500 }[kind] || 0) };
     if (kind === 'doze' || kind === 'dance') {
       activity.fx = true;
       for (const span of fx.children) span.textContent = kind === 'doze' ? 'z' : '♪';
     }
     if (kind === 'ropeplay') setLift(true);
+    if (kind === 'greet') outfitAt = 0;   // the party hat, at once
     setAnim('idle');
     paint();
   }
 
   function endActivity(now) {
-    if (activity) tidySnow(activity, true);
+    if (activity) tidySeason(activity, true);
     activity = null; paint();
     setAnim('idle');
     if (y > 0 && !held && !flying) { dropFrom(); return; }   // never left standing on thin air
@@ -601,7 +694,7 @@
   function stopActivity(now) {
     const a = activity;
     if (!a) return;
-    tidySnow(a, false);
+    tidySeason(a, false);
     activity = null; paint();
     if (ropeShown() && !spareRope) retractRope(now);
     if (ballObj && !ballObj.out) ballObj = null;
@@ -619,7 +712,8 @@
     const a = activity;
     const talking = !bubble.hidden && !(lastQuip && replyText === lastQuip && !youText);   // his own quip is not a message
     return !present || entrance || exiting
-      || (!a.caught && (!settings.stay || mode !== 'ambient' || talking || !typeForm.hidden));
+      || (a.kind === 'greet' && (mode !== 'ambient' || talking))   // (the first hello of the year also comes when he is not staying)
+      || (!a.caught && a.kind !== 'greet' && (!settings.stay || mode !== 'ambient' || talking || !typeForm.hidden));
   }
 
   function stepActivity(now, dt) {
@@ -628,12 +722,20 @@
     const s = (now - a.t0) / 1000, H = stage.clientHeight;
     const to = (phase, state) => { a.phase = phase; a.t0 = now; if (state) a.state = state; };
     switch (a.kind) {
-      case 'read': case 'doze': case 'jacks': case 'dance': case 'cocoa':
+      case 'read': case 'doze': case 'jacks': case 'dance': case 'cocoa': case 'smoothie': case 'coffee':
         a.state = a.kind;
         if (now > a.until) endActivity(now);
         return;
       case 'snowman': case 'snowball': case 'sled': case 'skate':
         stepSnowPlay(a, now, dt, s, to);
+        if (activity === a) place();
+        return;
+      case 'greet': case 'fitness':
+        stepNewYear(a, now, dt, s, to);
+        if (activity === a) place();
+        return;
+      case 'pot': case 'cow': case 'planes':
+        stepJanuary(a, now, dt, s, to);
         if (activity === a) place();
         return;
       case 'plane':   // folds it, throws it towards the side with more room, watches it glide down
@@ -889,9 +991,191 @@
     }
   }
 
-  /** Clears away what a Christmas activity left out. finished: it ran to the end (so the snowman stays). */
-  function tidySnow(a, finished) {
-    if (!XMAS_ACTS.has(a.kind)) return;
+  // ---------------------------------------------------------------- New Year activities (1 to 10 January)
+  // His resolution to get fit, by the story of the day (seasons.js): what he does, for how long, and what he says.
+  // Each step: [pose, seconds, words, extra]. mat: on his yoga mat; thud: something heavy lands as the step starts.
+  const FITNESS = {
+    resolve: () => [['resolve', 4.4], ['resolve', 1.6, pick(['This is my year!', '"Get fit." Easy.', 'New year, new Ben!'])], ['happy', 1.8]],
+    lift: () => [['curl', 1.5], ['curl', 4.2, pick(['One… and two…', 'Light weight!', 'Feel the burn!'])], ['flex', 2.8, pick(['Too easy.', 'Who needs a gym?', 'Look at these!']), { thud: 520 }]],
+    rope: () => [['skiprope', 3.0], ['skiprope', 1.7, pick(['Forty-eight… forty-nine…', 'I could do this all day!'])],
+      ['tangled', 2.0, pick(['I meant to do that.', 'The rope started it.', 'Ow. Still counts.']), { thud: 560 }], ['laugh', 1.4]],
+    yoga: () => [['tree', 2.0, null, { mat: true }], ['tree', 2.3, pick(['Inner peace…', 'I am a tree.', 'Breathe in…'])], ['topple', 0.6],
+      ['slip', 1.7, pick(['Timber!', 'Found the floor.', 'The tree has fallen.']), { thud: 560 }], ['laugh', 1.4]],
+    snack: () => [['snack', 2.2], ['snack', 3.4, pick(['It has protein. Probably.', 'Balance is important.', 'One for me, one for my muscles.'])],
+      ['snack', 3.6, pick(['Okay, just the laddu.', 'Rest day starts now.']), { thud: 460 }], ['happy', 1.7]],
+    nap: () => [['nap', 15 + Math.random() * 9, null, { mat: true, fx: true }]],
+    crossoff: () => [['crossoff', 2.2], ['crossoff', 2.2, pick(['Get fit: done.', 'Crossed off. That counts.', 'Next year, then.'])], ['happy', 1.8]],
+  };
+
+  function stepNewYear(a, now, dt, s, to) {
+    const W = area().width, max = Math.max(0, W - 120), cx = x + 60;
+    switch (a.kind) {
+      case 'greet':     // the first time he sees you in the new year: a party popper, confetti, and a little dance
+        if (a.phase === 'start') to('pull', 'popper');
+        else if (a.phase === 'pull' && s > 0.9) {
+          festive.confetti(cx + 32, y + 118);
+          greeted(true);
+          quip(`Happy New Year! Welcome to ${seasons.newYear()}.`, 6500);
+          to('cheer', 'popper'); squash(260, now);
+        } else if (a.phase === 'cheer' && s > 2.2) to('dance', 'dance');
+        else if (a.phase === 'dance' && s > 3.6) endActivity(now);
+        return;
+      case 'fitness': {
+        const next = () => {
+          const step = a.steps[a.at];
+          if (!step) { endActivity(now); return; }
+          const [state, , words, extra = {}] = step;
+          if (extra.mat) { putEl(partyEl.mat, cx - 85); a.mat = true; }
+          if (extra.thud) squash(extra.thud, now);
+          if (extra.fx) { a.fx = true; for (const span of fx.children) span.textContent = 'z'; }
+          a.phase = `${a.plan}-${a.at}`; a.t0 = now; a.state = state; paint();
+          if (words) quip(words, 2600);
+        };
+        if (a.phase === 'start') { a.plan = a.plan || seasons.resolution(); a.steps = FITNESS[a.plan](); a.at = 0; next(); }
+        else if (s > a.steps[a.at][1]) { a.at++; next(); }
+        return;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Kites and Pongal (11 to 31 January)
+  /** Where one of his hands is on the stage (the kite he comes in on hangs from it). */
+  function handAt(side) {
+    const p = window.ben3d && window.ben3d.handPoint ? window.ben3d.handPoint(side) : { x: 60, y: 110 };
+    return { x: x + p.x, y: y + p.y };
+  }
+  const PETALS = ['#ff8a14', '#ffc927', '#ffb01c', '#e8452c'];
+
+  function stepJanuary(a, now, dt, s, to) {
+    const W = area().width, H = stage.clientHeight, max = Math.max(0, W - 120), cx = x + 60;
+    const face = (dir) => { if (facingLeft !== dir < 0) { facingLeft = dir < 0; paint(); } };
+    const once = (key, when, run) => { if (when && !a[key]) { a[key] = true; run(); } };
+    switch (a.kind) {
+      case 'pot': {    // Pongal in a clay pot over a fire: it boils over (as it should), he burns it, or it is perfect
+        const pot = partyEl.pot, show = (name, v) => pot.style.setProperty(name, v.toFixed(3)), steam = (every, shade, n = 1) => { if (now > (a.puffAt || 0)) { a.puffAt = now + every; festive.smoke(a.px, 82, n, { shade, size: 0.55 }); } };
+        if (now > (a.flameAt || 0)) { a.flameAt = now + 90; show('--flame', 0.86 + Math.random() * 0.28); pot.style.setProperty('--lean', `${(Math.random() * 8 - 4).toFixed(1)}deg`); }
+        if (a.phase === 'start') {
+          a.ending = a.ending || pick(['overflows', 'overflows', 'perfect', 'burns']);
+          face(a.dir); a.px = Math.min(W - 48, Math.max(48, cx + a.dir * 63)); pot.classList.remove('lit', 'burnt'); show('--foam', 0); show('--drip', 0); putEl(pot, a.px - 42);
+          to('fire', 'light');
+        } else if (a.phase === 'fire') {
+          once('lit', s > 0.9, () => pot.classList.add('lit'));
+          if (s > 1.6) { to('stir', 'stir'); quip(pick(['Rice, milk, jaggery\u2026', 'Low flame. Patience.', 'Smells good already.']), 2600); }
+        } else if (a.phase === 'stir') {
+          steam(420, 200);
+          if (s > 4.4) { if (a.ending === 'burns') { face(-a.dir); to('away', 'yawn'); } else if (a.ending === 'perfect') { pot.classList.remove('lit'); to('eat', 'eat'); } else to('rise', 'stir'); }
+        } else if (a.phase === 'rise') {   // up comes the foam, and over
+          show('--foam', ease(s / 1.5)); steam(260, 200);
+          if (s > 1.5) { to('over', 'cheer'); quip('Pongalo Pongal!', 3600); festive.confetti(a.px, 90, { n: 80, up: 430, spread: 380, colors: PETALS, streamers: false }); }
+        } else if (a.phase === 'over') { show('--drip', ease(s / 1.1)); if (a.flameAt === now + 90) show('--foam', 0.96 + Math.random() * 0.08); steam(300, 200); if (s > 3.4) { pot.classList.remove('lit'); to('end', 'happy'); } }
+        else if (a.phase === 'eat') {
+          steam(700, 200); once('q1', s > 1.2, () => quip(pick(['Sweet pongal. Perfect.', 'Mmm. Just like home.', 'I saved you some.']), 2600));
+          if (s > 5.2) to('end', 'happy');
+        } else if (a.phase === 'away') {   // he is not watching it
+          if (s > 0.6) steam(300, 70); if (s > 1.4) pot.classList.add('burnt');
+          show('--foam', 0.7 * ease((s - 1.2) / 1)); if (s > 2.2) { to('sniff', 'look'); quip('Do you smell something?', 1900); }
+        } else if (a.phase === 'sniff') { steam(200, 45); if (s > 1.5) { face(a.dir); squash(300, now); to('oh', 'startle'); } }
+        else if (a.phase === 'oh') { steam(160, 30); if (s > 0.9) to('see', 'peer'); }
+        else if (a.phase === 'see') { steam(200, 30); if (s > 1.1) { festive.smoke(a.px - a.dir * 26, 78, 14, { shade: 25, size: 0.8 }); pot.classList.remove('lit'); to('sooty', 'sooty'); } }
+        else if (a.phase === 'sooty') { once('q2', s > 1, () => quip(pick(['Crispy.', 'It is meant to look like that.', 'We can order in.']), 2400)); if (s > 3.2) to('end', 'shake'); }
+        else if (a.phase === 'end' && s > 1.5) endActivity(now);
+        return;
+      }
+      case 'cow': {    // he has sugarcane, and a cow has noticed: she takes it, he gives it to her, or they both hold on
+        const cow = partyEl.cow, side = a.side, put = (walking) => { if (stepOx(cow, now, { walking, munching: a.phase === 'pat' }) || isHidden(cow)) putEl(cow, a.cowX - 80, 0, a.cowDir < 0); };
+        const by = cx + side * 114;   // where she stands when her nose reaches him
+        const leaves = () => { if (a.cowX > W + 130 || a.cowX < -130) { dropEl(cow, true); return true; } a.cowX += side * 125 * dt; a.cowDir = side; put(true); return false; };
+        if (a.phase === 'start') {
+          a.ending = a.ending || pick(['steals', 'fed', 'tugs']); a.side = -a.dir;   // she comes in from the nearer edge
+          a.stand = Math.min(Math.max(x, a.side < 0 ? 190 : 0), a.side > 0 ? max - 190 : max); a.stand = Math.min(max, Math.max(0, a.stand));
+          cow.classList.remove('fed'); to('make room', x === a.stand ? 'idle' : 'walk');
+        } else if (a.phase === 'make room') {
+          face(a.stand < x ? -1 : 1); x = approach(x, a.stand, 90 * dt);
+          if (x === a.stand) { face(a.dir); a.cowX = side > 0 ? W + 100 : -100; a.cowDir = -side; a.from = a.cowX; to('chew', 'canestick'); }
+        } else if (a.phase === 'chew') {   // he looks the other way
+          once('q1', s > 0.6, () => quip(pick(['Fresh sugarcane!', 'Best snack in the village.']), 2000));
+          const p = ease((s - 1.4) / 2.6); if (s > 1.4) { a.cowX = a.from + (by - a.from) * p; put(p < 1); }
+          if (p >= 1) { if (a.ending === 'steals') to('sly', 'canestick'); else { face(side); to('meet', 'caneface'); } }
+        } else if (a.phase === 'sly') { put(false); if (s > 0.7) { cow.classList.add('fed'); squash(280, now); face(side); to('hey', 'startle'); quip(pick(['Hey! My sugarcane!', 'Excuse me?!']), 2300); } }
+        else if (a.phase === 'hey') { if (s > 0.8) to('chase', 'run'); }
+        else if (a.phase === 'chase') {
+          leaves(); x = Math.min(max, Math.max(0, x + side * 95 * dt)); if (x === 0 || x === max) a.state = 'idle';
+          if (s > 1.5) { to('gone', 'sad'); a.state = 'sad'; }
+        } else if (a.phase === 'gone') { const off = isHidden(cow) || leaves(); if (s > 2.4 && a.state === 'sad') { a.state = 'laugh'; quip(pick(['Fair enough.', 'She needed it more.', 'Good taste, though.']), 2000); } if (off && s > 4) endActivity(now); }
+        else if (a.phase === 'meet') {   // face to face
+          put(false); once('q2', s > 0.3, () => quip(a.ending === 'fed' ? pick(['For you. Thank you for all the milk.', 'Happy Pongal, big girl.']) : pick(['No. Mine.', 'Oh no you don\u2019t.']), 2400));
+          if (s > 1.3) { cow.classList.add('fed'); if (a.ending === 'fed') to('pat', 'stroke'); else to('tug', 'tug'); }
+        } else if (a.phase === 'pat') { put(false); if (s > 3) to('bye', 'wave'); }
+        else if (a.phase === 'bye') { const off = isHidden(cow) || leaves(); if (s > 1.8) a.state = 'happy'; if (off && s > 3) endActivity(now); }
+        else if (a.phase === 'tug') {
+          const pull = Math.sin(s * 6.5) * 7; x = a.stand + pull; a.cowX = a.stand + 60 + side * 114 + pull; put(true);
+          once('q3', s > 0.5, () => quip('Let\u2026 go\u2026!', 1700));
+          if (s > 3) { squash(620, now); to('fell', 'slip'); quip(pick(['Fine. Half each.', 'She has been working out.', 'Take it. Take it.']), 2400); }
+        } else if (a.phase === 'fell') { const off = isHidden(cow) || leaves(); if (s > 1.9) a.state = 'laugh'; if (off && s > 3.2) endActivity(now); }
+        return;
+      }
+      case 'planes':   // 25 and 26 January: three paper planes in three colours fly a loop over the taskbar
+        a.state = a.phase === 'start' || a.phase === 'throw' ? 'plane' : a.state;
+        if (a.phase === 'start') { face(a.dir); to('throw', 'plane'); }
+        else if (a.phase === 'throw') { if (s > 1.95) { sky.open(W / 2, W); sky.flypast(cx + a.dir * 30, 84, a.dir); to('watch', 'plane'); a.state = 'look'; } }
+        else if (a.phase === 'watch') { if (s > 0.8) { to('salute', 'salute'); quip(new Date().getDate() === 25 ? 'Practising for tomorrow.' : 'Happy Republic Day!', 3600); } }
+        else if (a.phase === 'salute') { if (s > 2.6 && !sky.busy()) to('end', 'happy'); }
+        else if (a.phase === 'end' && s > 1.5) endActivity(now);
+        return;
+    }
+  }
+
+  // ---- the special scene of the day (seasons.js): the first thing he does once he sees you, once a day
+  const today = () => { const at = new Date(); return `${at.getFullYear()}-${at.getMonth() + 1}-${at.getDate()}`; };
+  function special(now) {
+    const theme = season(), hour = new Date().getHours(), last = store.get('surprise');
+    if ((theme !== 'newyear' && theme !== 'kites') || !fancy() || !animOn('surprise') || last === today() || hour < 7 || hour >= 22 || now - userSeenAt > 180000) return false;
+    if (theme === 'newyear' && animOn('confetti') && !greeted()) return false;   // "Happy New Year!" first
+    // (somebody who has only just installed him sees the pot boil over straight away, while it is Pongal)
+    const scene = theme === 'newyear' ? { kind: 'fitness' } : last || !seasons.pongal() ? seasons.scene() : { kind: 'pot', ending: 'overflows' };
+    if (!animOn(scene.kind)) return false;
+    startActivity(scene.kind, now);
+    if (!activity) return false;
+    Object.assign(activity, scene, { special: true });
+    lastActivity = scene.kind;
+    return true;
+  }
+
+  // ---- the first hello of the year: when he can see that somebody is at the PC, not at an empty desk at midnight
+  let userSeenAt = -1e9, greetCheck = 0;
+  addEventListener('mousemove', () => { userSeenAt = performance.now(); });
+  /** Whether he has wished a happy new year for this one; greeted(true) remembers that he has. */
+  function greeted(done = false) {
+    if (done) store.set('greeted', String(seasons.newYear()));
+    return store.get('greeted') === String(seasons.newYear());
+  }
+  function maybeGreet(now) {
+    if (now < greetCheck) return;
+    greetCheck = now + 700;
+    if (season() !== 'newyear' || !animOn('confetti') || greeted() || now - userSeenAt > 2500) return;
+    if (!connected || quiet() || tucked || mode !== 'ambient' || !bubble.hidden || !typeForm.hidden || playing || act
+      || held || flying || stunned || lifting || entrance || exiting || stroll) return;
+    if (!present) {   // out of sight: he comes up for this, but not in the middle of the night (New Year's night is fine)
+      const at = new Date(), day = at.getHours() >= 7 && at.getHours() < 22;
+      if (!day && !(at.getMonth() === 0 && at.getDate() === 1)) return;
+      if (!fancy()) { arrive(); greeted(true); say(`Happy New Year! Welcome to ${seasons.newYear()}.`, 7000); leaveSoon(7500); return; }
+      arrive(newYearOn('balloons') && !silent ? 'balloons' : 'rise'); leaveSoon(15000);
+      return;                                       // the popper comes at the next look, once he has landed
+    }
+    if (!fancy()) { greeted(true); say(`Happy New Year! Welcome to ${seasons.newYear()}.`, 7000); return; }
+    if (intro) return;
+    if (activity) stopActivity(now);
+    if (y > 0) return;
+    targetX = null; greetCheck = now + 20000;       // (cut short, he tries again a little later)
+    startActivity('greet', now);
+  }
+
+  /** Clears away what a seasonal activity left out. finished: it ran to the end (so the snowman stays). */
+  function tidySeason(a, finished) {
+    if (a.special && finished) store.set('surprise', today());   // (cut short, it comes again)
+    if (SEASON_ACTS[a.kind] === 'newyear') dropEl(partyEl.mat);
+    if (SEASON_ACTS[a.kind] === 'kites') { dropEl(partyEl.pot); dropEl(partyEl.cow); sky.fade(); }
+    if (SEASON_ACTS[a.kind] !== 'christmas') return;
     dropEl(snowEl.ice); dropEl(snowEl.sled);
     if (a.b) snow.drop(a.b);
     snow.shed();
@@ -993,7 +1277,8 @@
     if (present && activity && !held && !flying) {
       if (activityOver()) stopActivity(now); else stepActivity(now, dt);
     }
-    stepBall(dt); stepPlane(now, dt); stepSnowman(now); snow.draw(now, dt);
+    stepBall(dt); stepPlane(now, dt); stepSnowman(now); snow.draw(now, dt); festive.draw(now, dt); sky.draw(now, dt);
+    maybeGreet(now);
     if (spareRope) drawSpare(now);
     if (act && bubble.hidden && !entrance && !oneShot) act = null;   // the reminder's message has gone
     if (settings.stay && present && mode === 'ambient' && bubble.hidden && !held && !flying && !stunned && !entrance && !exiting && !stroll && !activity) {   // wandering only in stay mode
@@ -1526,17 +1811,18 @@
     else { arrive(); say("I'm not connected to my server, so I can't switch silent mode.", 4000); leaveSoon(4500); }
   }
 
-  /** "Stay on screen", as stored on the server (voice, the settings page, the tray menu or Claude changed it). */
-  /** Which animations are switched off. One that is playing now and was just switched off stops. */
-  function setAnimations(off, christmas) {
+  /** Which animations are switched off, and the seasonal theme. One that is playing now and was just switched off stops. */
+  function setAnimations(off, theme) {
     animOff = new Set(Array.isArray(off) ? off : []);
-    if (typeof christmas === 'string') christmasMode = christmas;
+    if (typeof theme === 'string') seasonMode = theme;
     outfitAt = 0;
-    if (activity && !activity.caught && (!animOn(activity.kind) || (XMAS_ACTS.has(activity.kind) && !xmas()))) stopActivity(performance.now());
+    const of = activity && SEASON_ACTS[activity.kind];
+    if (activity && !activity.caught && (!animOn(activity.kind) || (of && of !== season()))) stopActivity(performance.now());
     if (snowman && (!xmas() || !animOn('snowman'))) { snowman = null; snow.man = null; snow.melt(2); }
     if (spareRope && !animOn('catch')) spareRope.noCatch = true;
   }
 
+  /** "Stay on screen", as stored on the server (voice, the settings page, the tray menu or Claude changed it). */
   function setStay(on) {
     shell && shell.stay && shell.stay(on);   // so the tray menu's tick matches
     if (settings.stay === on) return;
@@ -1551,6 +1837,10 @@
     let how = silent || quiet() ? 'peek' : ENTRANCE_FOR[m.kind] || (animOn('abseil') && Math.random() < 0.3 ? 'abseil' : 'rise');
     // December: the sleigh brings him for the briefing and meeting follow-ups, and now and then for other messages
     if (xmasOn('sleigh') && (how === 'umbrella' || (how === 'rise' && Math.random() < 0.2))) how = 'sleigh';
+    // New Year: the same under balloons
+    if (newYearOn('balloons') && (how === 'umbrella' || (how === 'rise' && Math.random() < 0.2))) how = 'balloons';
+    // the kite weeks: hanging from a kite
+    if (kitesOn('kiteride') && (how === 'umbrella' || (how === 'rise' && Math.random() < 0.2))) how = 'kiteride';
     arrive(how);
     startAct(m.kind);
     youText = ''; replyText = m.body; render(); turnDone = true;
@@ -1598,7 +1888,7 @@
           if (m.stay === null || m.stay === undefined) {   // the server has never stored it: hand over the old local value
             if (settings.stay) ws.send(JSON.stringify({ type: 'stay_set', on: true }));
           } else setStay(!!m.stay);
-          setAnimations(m.animations_off, m.christmas);
+          setAnimations(m.animations_off, m.season);
           ws.send(JSON.stringify({ type: 'client', host: !!(shell && shell.hostCall) }));
           if (settings.handsfree) ensureMic();
           if (!m.voice) { arrive(); say('My voice service is offline, so I can only type for now.', 6000); leaveSoon(7000); }
@@ -1632,7 +1922,7 @@
           setStay(!!m.on);
           break;
         case 'animations':   // switched on the settings page
-          setAnimations(m.off, m.christmas);
+          setAnimations(m.off, m.season);
           break;
         case 'meeting_quiet':   // a calendar meeting started or ended
           inMeeting = !!m.on;
@@ -1925,7 +2215,7 @@
     clearTimeout(clickTimer);
     if (drinkUp()) return;                         // holding out the water: a click means "done, I drank it"
     // poked while busy with his own thing (sitting, napping, wandering, coding): he jumps, then listens
-    const calm = activity && (['read', 'doze', 'dance', 'jacks', 'ball', 'plane'].includes(activity.kind) || XMAS_ACTS.has(activity.kind));
+    const calm = activity && (['read', 'doze', 'dance', 'jacks', 'ball', 'plane'].includes(activity.kind) || SEASON_ACTS[activity.kind]);
     if ((mode === 'ambient' || mode === 'sleep') && (calm || ['sit', 'sleep', 'type', 'walk', 'run'].includes(anim))) {
       if (activity) stopActivity(performance.now());
       targetX = null; setAnim('idle'); play('startle', 750);
@@ -1979,6 +2269,7 @@
       }
     });
     shell.ready({ handsfree: settings.handsfree, muted: settings.muted, stay: settings.stay });
+    if (shell.lift) shell.lift(false, null);   // reloaded while the window was grown (after a long sleep): back to the strip
   }
 
   x = Math.max(0, innerWidth - HOME_FROM_RIGHT);
@@ -1989,14 +2280,18 @@
   window.__pet = {
     state: () => ({ screen: homeId, mode, connected, present, followUp, paused, inCall, inMeeting, silent, dictating, capturing, wakeEngine, micReady, x: Math.round(x), y: Math.round(y), held, flying, stunned, cls: pet.className, bubble: bubble.hidden ? null : bubbleText.textContent }),
     fling: (sx, sy, fromY = 200) => { arrive(); setLift(true); held = true; y = fromY; samples = [{ t: performance.now() - 50, x, y }, { t: performance.now(), x: x + sx / 20, y: y + sy / 20 }]; release(); },
-    sendText, talk, dismiss, setStay, toggleSilent, arrive, setAnim, toggleDictation, toggleCapture, setMode, feed: onBlock,
+    sendText, talk, dismiss, setStay, toggleSilent, arrive, setAnim, setAnimations, toggleDictation, toggleCapture, setMode, feed: onBlock,
     // e.g. __pet.notify({ kind: 'water', title: 'Drink water', body: 'Time for some water.' }) to try an entrance and pose
     notify: (m) => onNotify({ title: '', body: '', has_audio: false, ...m }), leave, play, drinkUp,
     motion: () => ({ animOff: [...animOff], entrance: entrance && entrance.kind, exiting: exiting && exiting.kind, act: act && act.state, oneShot: oneShot && oneShot.state, ben: window.ben3d && window.ben3d.state, lifted,
       activity: activity && `${activity.kind}:${activity.phase}`, spareRope: !!spareRope, anim }),
     activity: (kind) => { stopActivity(performance.now()); startActivity(kind, performance.now()); return !!activity; },
-    // e.g. __pet.christmas('on') to try the Christmas theme outside December
-    christmas: (mode) => { setAnimations([...animOff], mode); return xmas(); },
+    // e.g. __pet.season('newyear') to try a seasonal theme outside its dates, __pet.scene('fitness', { plan: 'yoga' }) or
+    // for one part of it, __pet.scene('greet') for the first hello of the year;
+    // __pet.season('kites'), then __pet.scene('pot', { ending: 'overflows' }) (or perfect, burns),
+    // 'cow' (steals, fed, tugs), 'planes' or 'coffee'; __pet.leave('cart') for the bullock cart
+    season: (mode) => { setAnimations([...animOff], mode); return season(); },
+    scene: (kind, options = {}) => { stopActivity(performance.now()); startActivity(kind, performance.now()); if (activity) Object.assign(activity, options); return !!activity; },
     snowman: () => snowman && { ...snowman },
   };
 })();

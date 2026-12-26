@@ -6,6 +6,7 @@ docker compose exec -e PET_DATA_DIR=/tmp/silent-check server python tests/silent
 """
 import asyncio
 import os
+import re
 from datetime import datetime
 
 assert os.environ.get("PET_DATA_DIR", "").startswith("/tmp/"), "run this with PET_DATA_DIR=/tmp/... so real data is untouched"
@@ -158,28 +159,35 @@ async def main_check() -> None:
     check("animations all on at first", prefs.animations_off() == [])
     check("animation names", set(prefs.ANIMATIONS) == {"rope", "ball", "read", "exercise", "plane", "doze", "abseil",
                                                         "climbout", "catch", "callrope", "outfit", "snowman", "snowball", "cocoa",
-                                                        "sled", "skate", "sleigh", "snowexit", "snowland"})
-    # --- Christmas: all of December by default, or always, or never
-    check("christmas auto by default", prefs.get("christmas_theme") == "auto")
-    check("christmas in December", prefs.christmas_now(at("2026-12-01", "00:00")) and prefs.christmas_now(at("2026-12-31", "23:59")))
-    check("no christmas in November or January", not prefs.christmas_now(at(MON, "12:00")) and not prefs.christmas_now(at("2027-01-01", "00:00")))
-    prefs.put("christmas_theme", "ON")
-    check("christmas on: any day", prefs.christmas_now(at(MON, "12:00")))
-    prefs.put("christmas_theme", "off")
-    check("christmas off: not even in December", not prefs.christmas_now(at("2026-12-24", "12:00")))
-    try:
-        prefs.put("christmas_theme", "sometimes"); check("christmas rejects a bad value", False)
-    except ValueError:
-        check("christmas rejects a bad value", True)
-    check("christmas is an animation setting", prefs.is_animation_setting("christmas_theme") and prefs.is_animation_setting("anim_sled_enabled"))
-    prefs.put("christmas_theme", "auto")
+                                                        "sled", "skate", "sleigh", "snowexit", "snowland", "nyoutfit", "confetti", "fitness",
+                                                        "smoothie", "balloons", "surprise", "shawl", "coffee",
+                                                        "pot", "cow", "tricolour", "kiteride", "cart"})
+    # --- the seasonal theme: by the calendar, never, or one season (the dates are checked in client/lite/seasons.test.js)
+    check("season auto by default", prefs.get("season_theme") == "auto")
+    for old, new in (("on", "christmas"), ("off", "off"), ("auto", "auto")):
+        db.kv_set("pref:christmas_theme", old)
+        check(f"the old Christmas setting {old!r} still counts", prefs.get("season_theme") == new)
+    check("season accepts 'New Year'", prefs.put("season_theme", "New Year") == "newyear")
+    check("season accepts 'Pongal'", prefs.put("season_theme", "Pongal") == "kites")
+    prefs.put("season_theme", "newyear")
+    check("a new choice replaces the old Christmas setting", prefs.get("season_theme") == "newyear")
+    for bad in ("on", "sometimes", ""):
+        try:
+            prefs.put("season_theme", bad); check(f"season rejects {bad!r}", False)
+        except ValueError:
+            check(f"season rejects {bad!r}", True)
+    seasons_js = (main.WEB / "pet" / "seasons.js").read_text(encoding="utf-8")
+    names = re.findall(r"^    (\w+): \{ from:", seasons_js, re.M)
+    check("the same seasons as the pet page", set(prefs.SEASON_MODES) == {"auto", "off", *names})
+    check("season is an animation setting", prefs.is_animation_setting("season_theme") and prefs.is_animation_setting("anim_sled_enabled"))
+    prefs.put("season_theme", "auto")
     prefs.put("anim_ball_enabled", "off"); prefs.put("anim_catch_enabled", "OFF")
     check("animations switched off are listed", prefs.animations_off() == ["ball", "catch"])
     ws = FakeWs(); hub.clients.clear(); hub.clients.add(ws)
     await hub.sync_animations()
     hub.clients.clear()
     check("pets told the animations off", [m for m, _ in ws.sent if m.get("type") == "animations"]
-          == [{"type": "animations", "off": ["ball", "catch"], "christmas": "auto"}])
+          == [{"type": "animations", "off": ["ball", "catch"], "season": "auto"}])
     prefs.put("anim_ball_enabled", "on"); prefs.put("anim_catch_enabled", "on")
     check("animations back on", prefs.animations_off() == [])
 

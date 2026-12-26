@@ -16,20 +16,56 @@
   </svg>
   <!-- Christmas (pet.js): the snow and the snowman (snow.js canvases), the sled, the ice and the sleigh -->
   <canvas id="snowback" aria-hidden="true"></canvas>
-  <div id="ice" class="xmas" hidden></div>
-  <svg id="sled" class="xmas" hidden viewBox="0 0 110 36" width="110" height="36" aria-hidden="true">
+  <div id="ice" class="seasonal" hidden></div>
+  <svg id="sled" class="seasonal" hidden viewBox="0 0 110 36" width="110" height="36" aria-hidden="true">
     <path class="strut" d="M24 33 V19 M52 33 V19 M80 33 V19"/>
     <path class="runner" d="M5 33 H88 q15 0 17 -12 q1 -8 -6 -8"/>
     <rect class="deck" x="8" y="12" width="88" height="8" rx="3"/><rect class="deck-top" x="8" y="12" width="88" height="2.5" rx="1"/>
     <path class="sled-rope" d="M96 16 q12 6 1 12"/>
   </svg>
-  <svg id="sleigh" class="xmas" hidden viewBox="0 0 190 70" width="190" height="70" aria-hidden="true">
+  <svg id="sleigh" class="seasonal" hidden viewBox="0 0 190 70" width="190" height="70" aria-hidden="true">
     <path class="harness" d="M92 40 L126 38 L160 36"/>
     <g class="mini"><ellipse cx="135" cy="36" rx="13" ry="6"/><path d="M124 38 v14 M128 38 v14 M142 38 v14 M146 38 v14"/><path d="M145 33 l7 -9 l5 2 z"/><path class="antler" d="M152 24 l-2 -8 M152 22 l5 -5"/></g>
     <g class="mini"><ellipse cx="168" cy="33" rx="13" ry="6"/><path d="M157 35 v14 M161 35 v14 M175 35 v14 M179 35 v14"/><path d="M178 30 l7 -9 l5 2 z"/><path class="antler" d="M185 21 l-2 -8 M185 19 l5 -5"/></g>
     <path class="sack" d="M18 30 q-4 -22 14 -24 q14 0 12 24 z"/><rect class="gift" x="40" y="16" width="16" height="15" rx="1.5"/><path class="ribbon" d="M48 16 v15 M40 23 h16"/>
     <path class="body" d="M8 30 H84 q10 0 10 -12 h6 q0 26 -22 26 H16 q-10 0 -8 -14 z"/>
     <path class="runner" d="M4 56 H86 q14 0 14 -10"/><path class="strut" d="M24 44 V56 M70 44 V56"/>
+  </svg>
+  <!-- New Year (pet.js): his yoga mat -->
+  <div id="mat" class="seasonal" hidden></div>
+  <!-- Kites and Pongal (pet.js): the pot on its fire, the cow, and the bullock cart (pet.js puts the same animal before it) -->
+  <svg id="pot" class="seasonal" hidden viewBox="0 0 84 112" width="84" height="112" aria-hidden="true">
+    <g class="fire"><path class="flame" d="M22 106 q-7 -13 3 -23 q1 8 6 9 q-1 -12 8 -20 q0 11 8 16 q3 -4 2 -9 q13 11 9 27 z"/><path class="flame core" d="M30 106 q-3 -9 5 -14 q1 5 5 6 q1 -6 5 -9 q7 8 5 17 z"/></g>
+    <rect class="brick" x="4" y="98" width="20" height="14" rx="2"/><rect class="brick" x="60" y="98" width="20" height="14" rx="2"/>
+    <path class="clay" d="M20 40 Q2 52 8 74 Q15 97 42 97 Q69 97 76 74 Q82 52 64 40 Z"/><path class="shine" d="M14 62 Q14 52 24 46"/>
+    <path class="kolam" d="M9 68 q5.5 -9 11 0 q5.5 9 11 0 q5.5 -9 11 0 q5.5 9 11 0 q5.5 -9 11 0 q5.5 9 11 0"/>
+    <g class="dots"><circle cx="14.5" cy="70" r="1.6"/><circle cx="25.5" cy="66" r="1.6"/><circle cx="36.5" cy="70" r="1.6"/><circle cx="47.5" cy="66" r="1.6"/><circle cx="58.5" cy="70" r="1.6"/><circle cx="69.5" cy="66" r="1.6"/></g>
+    <g class="turmeric"><path class="green" d="M20 41 q-12 4 -16 -6 q9 -2 16 6 M64 41 q12 4 16 -6 q-9 -2 -16 6 M20 41 q-4 9 -13 8 q3 -8 13 -8 M64 41 q4 9 13 8 q-3 -8 -13 -8"/><circle cx="22" cy="43" r="4"/><circle cx="31" cy="45" r="4"/><circle cx="42" cy="46" r="4"/><circle cx="53" cy="45" r="4"/><circle cx="62" cy="43" r="4"/></g>
+    <g class="foam"><path d="M17 38 q-3 -9 6 -11 q1 -10 11 -8 q7 -9 15 -1 q11 -3 12 9 q8 2 6 11 z"/></g>
+    <path class="drip" d="M19 36 q-4 15 1 25 q5 3 6 -5 q-1 -11 0 -19 z M66 36 q5 20 -1 33 q-6 3 -7 -6 q1 -14 0 -26 z M38 38 q-2 9 1 14 q5 3 6 -4 q0 -6 -1 -10 z"/>
+    <ellipse class="rim" cx="42" cy="38" rx="25" ry="5"/>
+  </svg>
+  <svg id="cow" class="seasonal" hidden viewBox="0 0 160 112" width="160" height="112" aria-hidden="true">
+    <g class="ox">
+      <path class="tail" d="M25 46 q-13 12 -7 34"/><circle class="tuft" cx="18" cy="83" r="4.5"/>
+      <g class="far"><rect class="leg a" x="47" y="72" width="10" height="38" rx="3"/><rect class="leg b" x="106" y="72" width="10" height="38" rx="3"/></g>
+      <path class="hide" d="M24 50 Q25 35 48 34 L86 34 Q90 17 103 19 Q115 21 116 36 Q127 46 122 63 Q117 79 100 80 L46 80 Q24 79 24 50 Z"/>
+      <path class="hide dewlap" d="M113 46 Q129 66 118 84 Q107 80 104 66 Z"/>
+      <ellipse class="patch" cx="53" cy="50" rx="15" ry="11"/><ellipse class="patch" cx="82" cy="68" rx="11" ry="7"/>
+      <rect class="leg b" x="33" y="72" width="11" height="40" rx="3"/><rect class="leg a" x="93" y="72" width="11" height="40" rx="3"/>
+      <g class="oxhead"><path class="horn" d="M127 25 Q119 10 131 2"/><path class="horn" d="M134 25 Q135 10 148 7"/><path class="tip" d="M122.5 12 Q124 6 131 2"/><path class="tip" d="M138 12.5 Q142 8.5 148 7"/>
+        <ellipse class="ear" cx="117" cy="31" rx="10" ry="4.5" transform="rotate(24 117 31)"/>
+        <path class="hide" d="M112 40 Q117 23 133 23 L149 34 Q160 42 153 50 Q144 55 133 51 Q121 57 113 52 Z"/><ellipse class="muzzle" cx="151" cy="44" rx="7.5" ry="7"/><circle class="dark" cx="154" cy="42" r="1.3"/>
+        <circle class="dark" cx="137" cy="35" r="2.7"/><circle class="glint" cx="138" cy="34" r=".9"/><circle class="tilak" cx="143.5" cy="29" r="2.2"/>
+        <g class="cane"><path class="stick" d="M147 49 L205 33"/><path class="joint" d="M160 42.5 l1.6 6 M174 38.7 l1.6 6 M188 34.8 l1.6 6"/><path class="leaf" d="M203 34 q9 -12 20 -11 q-9 5 -15 12 q13 -3 20 5 q-12 -3 -23 0 z"/></g></g>
+      <g class="garland"><circle cx="106" cy="30" r="4"/><circle cx="108" cy="38" r="4"/><circle cx="110" cy="46" r="4"/><circle cx="111" cy="54" r="4"/><circle cx="113" cy="62" r="4"/><circle cx="116" cy="70" r="4"/></g>
+      <path class="bell" d="M112 78 h9 l2 8 h-13 z"/>
+    </g>
+  </svg>
+  <svg id="cart" class="seasonal" hidden viewBox="0 0 256 112" width="256" height="112" aria-hidden="true">
+    <path class="shaft" d="M70 58 L176 50 L214 34"/><g class="ox" transform="translate(98 0)"></g>
+    <path class="rail" d="M8 52 V34 M30 52 V34 M66 52 V34 M88 52 V34 M6 36 H90"/><rect class="bed" x="2" y="50" width="94" height="10" rx="2"/><path class="fringe" d="M2 60 h94 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.9 -6 l-5.9 6 l-5.5 -6 z"/>
+    <g class="wheel"><circle class="tyre" cx="48" cy="84" r="25"/><path class="spokes" d="M48 59 V109 M23 84 H73 M30.3 66.3 L65.7 101.7 M65.7 66.3 L30.3 101.7"/><circle class="hub" cx="48" cy="84" r="6"/></g>
   </svg>
   <div id="pet" class="sleep away" title="Click to talk · double-click to type">
     <div id="rise">
@@ -50,6 +86,14 @@
         <path class="lines" d="M8 44 L64 106 M48 38 L66 106 M92 38 L74 106 M132 44 L76 106"/>
         <path class="panel a" d="M8 44 Q12 8 48 2 L48 38 Q26 36 8 44 Z"/><path class="panel b" d="M48 2 Q70 -2 92 2 L92 38 Q70 34 48 38 Z"/>
         <path class="panel a" d="M92 2 Q128 8 132 44 Q114 36 92 38 Z"/>
+      </svg>
+      <!-- New Year: the balloons he floats down under, all their strings in his raised hand -->
+      <svg id="balloons" viewBox="0 0 130 150" width="130" height="150" aria-hidden="true">
+        <g><path class="string" d="M24 62 Q44 110 70 145"/><path class="skin" d="M24 62 l-4 6 h8 z"/><ellipse class="skin" cx="24" cy="40" rx="18" ry="22"/></g>
+        <g><path class="string" d="M106 60 Q92 108 70 145"/><path class="skin" d="M106 60 l-4 6 h8 z"/><ellipse class="skin" cx="106" cy="38" rx="18" ry="22"/></g>
+        <g><path class="string" d="M46 40 Q54 100 70 145"/><path class="skin" d="M46 42 l-4 6 h8 z"/><ellipse class="skin" cx="46" cy="22" rx="17" ry="21"/></g>
+        <g><path class="string" d="M86 40 Q82 100 70 145"/><path class="skin" d="M86 42 l-4 6 h8 z"/><ellipse class="skin" cx="86" cy="21" rx="17" ry="21"/></g>
+        <g><path class="string" d="M66 74 V145"/><path class="skin" d="M66 73 l-4 6 h8 z"/><ellipse class="skin" cx="66" cy="50" rx="19" ry="23"/></g>
       </svg>
       <div id="flip">
         <svg id="sprite" viewBox="0 0 120 150" width="120" height="150" aria-hidden="true">
@@ -103,10 +147,15 @@
       </div>
     </div>
   </div>
-  <!-- in front of him: flying snowballs and powder snow (snow.js) -->
+  <!-- in front of him: flying snowballs and powder snow (snow.js); confetti, steam and smoke (festive.js); his kite and the paper planes (sky.js) -->
   <canvas id="snowfront" aria-hidden="true"></canvas>
+  <canvas id="festive" aria-hidden="true"></canvas>
+  <canvas id="sky" aria-hidden="true"></canvas>
 </div>
+<script src="seasons.js"></script>
 <script src="snow.js"></script>
+<script src="festive.js"></script>
+<script src="sky.js"></script>
 <script src="pet.js"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module" src="pet3d.js"></script>

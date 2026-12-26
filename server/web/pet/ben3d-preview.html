@@ -10,13 +10,14 @@
   body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, sans-serif; }
   #stage { width:100%; height:min(78vh, 640px); display:block; }
   .bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; padding:12px 16px 20px; }
-  button { font:inherit; padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button, select { font:inherit; padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
   button.on { border-color:#3f9b4a; color:#2f7d39; }
   p { text-align:center; color:var(--dim); margin:0 16px 16px; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div class="bar" id="outfits"></div>
 <div class="bar" id="bar"></div>
 <p>Drag to turn him around. This is a preview only; the pet itself is unchanged.</p>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
@@ -29,7 +30,10 @@
     'startle', 'sit', 'yawn', 'sleepy', 'doze', 'hang', 'hangwave', 'slide', 'drop', 'crouch',
     'kick', 'read', 'jacks', 'dance', 'plane',
     'scoop', 'push', 'pat', 'lift', 'carrot', 'tophat', 'throw', 'splat', 'shake', 'laugh', 'cocoa', 'sled', 'slip',
-    'skate', 'spin', 'dive'];
+    'skate', 'spin', 'dive',
+    'popper', 'resolve', 'curl', 'flex', 'skiprope', 'tangled', 'tree', 'topple', 'snack', 'nap', 'crossoff', 'smoothie',
+    'light', 'peer', 'sooty', 'cheer',
+    'tug', 'dangle', 'sad', 'coffee', 'stir', 'eat', 'canestick', 'stroke', 'salute', 'ride'];
   const bar = document.getElementById('bar');
   for (const s of states) {
     const b = document.createElement('button');
@@ -38,16 +42,13 @@
     bar.appendChild(b);
   }
   bar.children[0].classList.add('on');
-  // Christmas outfit: on or off
-  let dressed = false;
-  const xmas = document.createElement('button');
-  xmas.textContent = 'Christmas outfit: off';
-  xmas.style.borderColor = '#c8242b';
-  xmas.onclick = () => {
-    dressed = !dressed; ben.setOutfit({ on: dressed });
-    xmas.textContent = `Christmas outfit: ${dressed ? 'on' : 'off'}`;
-  };
-  bar.prepend(xmas);
+  // What he wears: his own clothes, or a season's outfit
+  const OUTFITS = [['Own clothes', null, null], ['Christmas', 'christmas', 'cocoa'], ['New Year party', 'party', 'smoothie'], ['New Year gym', 'gym', 'smoothie'], ['Kites and Pongal', 'pongal', 'coffee']];
+  const wear = document.createElement('select');
+  wear.setAttribute('aria-label', 'Outfit');
+  for (const [label] of OUTFITS) wear.append(new Option(`Outfit: ${label}`));
+  wear.onchange = () => { const [, name, drink] = OUTFITS[wear.selectedIndex]; ben.setOutfit(name, drink); };
+  document.getElementById('outfits').append(wear);
   window.ben = ben;
 </script>
 </body>

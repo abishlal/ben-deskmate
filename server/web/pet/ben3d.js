@@ -220,6 +220,102 @@ function buildBen() {
     cocoa.add(puff); cocoaSteam.push(puff);
   }
   holders.left.add(cocoa); props.cocoa = cocoa;
+
+  // ---- New Year props. The barbell and the skipping rope need both hands: pose() keeps them between his hands.
+  const steel = mat(0xb9bec7, { metalness: 0.6, roughness: 0.3 });
+  const weight = (r, len, x, color) => mesh(new THREE.CylinderGeometry(r, r, len, 28), mat(color, { roughness: 0.55 }), { x, rz: Math.PI / 2 });
+  const barbell = new THREE.Group();
+  barbell.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.7, 12), steel, { rz: Math.PI / 2 }));
+  for (const side of [-1, 1]) {
+    barbell.add(weight(0.46, 0.13, side * 1.1, 0xd8402f)); barbell.add(weight(0.33, 0.12, side * 1.23, 0x2f6fd0));
+    barbell.add(weight(0.12, 0.14, side * 1.1, 0xf3f3f0));   // the hub
+  }
+  body.add(barbell); props.barbell = barbell;
+  const dumbbell = new THREE.Group(); dumbbell.position.set(0, 0, 0.1);
+  dumbbell.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 10), steel, { rz: Math.PI / 2 }));
+  for (const side of [-1, 1]) dumbbell.add(weight(0.18, 0.15, side * 0.24, 0x2b2e35), weight(0.185, 0.04, side * 0.24, 0xd8402f));
+  holders.right.add(dumbbell); props.dumbbell = dumbbell;
+  // half a loop of rope from hand to hand; pose() swings it round and makes it longer on the way over his (big) head
+  const skiprope = new THREE.Group(), ropeArc = [];
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; ropeArc.push(new THREE.Vector3(-Math.cos(a), -Math.pow(Math.sin(a), 0.7), 0)); }
+  skiprope.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropeArc), 48, 0.042, 8, false), mat(0xe0457b, { roughness: 0.6 })));
+  body.add(skiprope); props.skiprope = skiprope;
+  // a laddu: a golden ball of little pearls; it gets smaller as he eats it
+  const laddu = new THREE.Group(); laddu.position.set(0.06, 0.14, 0.14);
+  const ladduBall = new THREE.Group(); laddu.add(ladduBall);
+  const pearl = mat(0xf2932a, { roughness: 0.55 }), pearlDark = mat(0xe07a12, { roughness: 0.55 }), LR = seeded(77);
+  ladduBall.add(mesh(sphere(0.17, 24), pearlDark, {}));
+  for (let i = 0; i < 60; i++) {
+    const u = LR() * 2 - 1, a = LR() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    ladduBall.add(mesh(sphere(0.026 + LR() * 0.016, 8), LR() < 0.5 ? pearl : pearlDark, { x: Math.cos(a) * r * 0.165, y: u * 0.165, z: Math.sin(a) * r * 0.165, shadow: false }));
+  }
+  ladduBall.add(mesh(sphere(0.035, 8), mat(0x6f9f3a), { y: 0.19, z: 0.06, sx: 1.5, shadow: false }));   // a pistachio on top
+  holders.left.add(laddu); props.laddu = laddu;
+  // his list for the year, with a red line that crosses it out
+  const board = new THREE.Group(); board.position.set(0.3, 0.02, 0.28); board.rotation.set(-0.15, 0.12, -0.06);
+  board.add(mesh(new THREE.BoxGeometry(0.98, 1.06, 0.04), mat(0xa8774a, { roughness: 0.7 })));
+  const list = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.94), new THREE.MeshBasicMaterial({ map: resolutionTexture() }));
+  list.position.set(0, -0.03, 0.022); board.add(list);
+  board.add(mesh(new THREE.BoxGeometry(0.34, 0.1, 0.07), mat(0xc9c9c4, { metalness: 0.6, roughness: 0.3 }), { y: 0.51, z: 0.02 }));
+  const strike = new THREE.Group(); strike.position.set(-0.42, -0.24, 0.03); strike.rotation.z = 0.32; board.add(strike);
+  strike.add(new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.09).translate(0.43, 0, 0), new THREE.MeshBasicMaterial({ color: 0xd8202f })));
+  holders.left.add(board); props.board = board;
+  // a tall glass of green smoothie with a straw
+  const smoothie = new THREE.Group(); smoothie.position.set(0.1, 0.18, 0.26);
+  smoothie.add(mesh(new THREE.CylinderGeometry(0.155, 0.12, 0.4, 24), mat(0x6fae2e, { roughness: 0.55, emissive: 0x2c5210, emissiveIntensity: 0.35 }), { y: -0.02 }));
+  smoothie.add(mesh(new THREE.CylinderGeometry(0.175, 0.13, 0.52, 24, 1, true), glassMat, { y: 0.02, shadow: false }));
+  smoothie.add(mesh(new THREE.TorusGeometry(0.175, 0.014, 6, 24), mat(0xffffff, { roughness: 0.1 }), { y: 0.28, rx: Math.PI / 2, shadow: false }));
+  smoothie.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 10), mat(0xf5f5f2), { x: 0.06, y: 0.2, z: -0.02, rz: -0.22 }));
+  for (const y of [0.1, 0.22, 0.34, 0.46]) smoothie.add(mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.05, 10), mat(0xe0457b), { x: 0.06 + (y - 0.2) * 0.22, y, z: -0.02, rz: -0.22, shadow: false }));
+  for (const [sx, sy] of [[-0.09, 0.02], [0.03, -0.1], [0.08, 0.06], [-0.03, 0.1]]) smoothie.add(mesh(sphere(0.02, 6), mat(0x3f7318), { x: sx, y: sy, z: 0.14, shadow: false }));
+  holders.left.add(smoothie); props.smoothie = smoothie;
+  // a party popper, and a match for the fire under the pot
+  const popper = new THREE.Group(); popper.position.set(0, 0.16, 0.08);
+  popper.add(mesh(new THREE.CylinderGeometry(0.17, 0.09, 0.42, 20, 1, true), new THREE.MeshStandardMaterial({ map: partyTexture('#e0457b', '#ffd23f'), roughness: 0.6, side: THREE.DoubleSide }), {}));
+  popper.add(mesh(new THREE.TorusGeometry(0.17, 0.02, 6, 20), mat(0xffd23f), { y: 0.21, rx: Math.PI / 2 }));
+  holders.right.add(popper); props.popper = popper;
+  const match = new THREE.Group(); match.position.set(0, 0.05, 0.12); match.rotation.x = 0.9;
+  match.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 6), mat(0xe2c48f), { y: 0.14 }));
+  const flame = mesh(sphere(1, 10), new THREE.MeshBasicMaterial({ color: 0xffa51f }), { sx: 0.055, sy: 0.1, sz: 0.055, y: 0.44, shadow: false });
+  flame.add(mesh(sphere(0.55, 8), new THREE.MeshBasicMaterial({ color: 0xfff2a8 }), { y: -0.3, z: 0.6, shadow: false })); match.add(flame);
+  holders.right.add(match); props.match = match;
+  // ---- January's Pongal props. The stream of coffee is placed by pose().
+  const wood = mat(0xc98b4a, { roughness: 0.7 }), steelCup = mat(0xc9ced6, { metalness: 0.55, roughness: 0.25 }), coffeeMat = mat(0x6b3d1e, { roughness: 0.5 });
+  const cup = (r0, r1, h, y = 0) => mesh(new THREE.CylinderGeometry(r0, r1, h, 24), steelCup, { y });
+  const tumbler = new THREE.Group(); tumbler.position.set(0, 0.08, 0.12);
+  tumbler.add(cup(0.13, 0.105, 0.28), mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 24), steelCup, { y: 0.14, rx: Math.PI / 2 }), mesh(new THREE.CircleGeometry(0.115, 20), coffeeMat, { y: 0.141, rx: -Math.PI / 2, shadow: false }));
+  holders.right.add(tumbler); props.tumbler = tumbler;
+  const davara = new THREE.Group(); davara.position.set(0.02, 0.1, 0.16);
+  davara.add(cup(0.21, 0.16, 0.15), mesh(new THREE.TorusGeometry(0.21, 0.022, 6, 24), steelCup, { y: 0.075, rx: Math.PI / 2 }), mesh(new THREE.CircleGeometry(0.19, 20), coffeeMat, { y: 0.077, rx: -Math.PI / 2, shadow: false }));
+  holders.left.add(davara); props.davara = davara;
+  const stream = new THREE.Group(); stream.add(mesh(new THREE.CylinderGeometry(0.03, 0.04, 1, 8), mat(0x8a5228, { roughness: 0.4 }), { shadow: false }));
+  body.add(stream); props.stream = stream;
+  const coffee = new THREE.Group(); coffee.position.set(0.1, 0.12, 0.24);   // the tumbler standing in its davara
+  coffee.add(cup(0.21, 0.16, 0.13, -0.06), cup(0.135, 0.11, 0.3, 0.06), mesh(new THREE.TorusGeometry(0.21, 0.02, 6, 24), steelCup, { y: 0.005, rx: Math.PI / 2 }),
+    mesh(new THREE.TorusGeometry(0.135, 0.018, 6, 24), steelCup, { y: 0.21, rx: Math.PI / 2 }), mesh(sphere(0.12, 14), mat(0xe9d3b0, { roughness: 0.9 }), { y: 0.2, sy: 0.35, shadow: false }));
+  const coffeeSteam = [];
+  for (let i = 0; i < 3; i++) {
+    const puff = mesh(sphere(1, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), { sx: 0.07, sy: 0.1, sz: 0.07, shadow: false });
+    coffee.add(puff); coffeeSteam.push(puff);
+  }
+  holders.left.add(coffee); props.coffee = coffee;
+  const ladle = new THREE.Group();   // (this and the sugarcane go in whichever hand is the right one: pose() places them)
+  ladle.add(mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.85, 8), wood, { y: -0.12 }), mesh(sphere(0.055, 10), wood, { y: 0.31 }));   // (its bowl is down in the pot)
+  body.add(ladle); props.ladle = ladle;
+  const bowl = new THREE.Group(); bowl.position.set(0.12, 0.12, 0.24);   // sweet pongal: golden rice, cashews and raisins
+  bowl.add(cup(0.27, 0.15, 0.17), mesh(new THREE.TorusGeometry(0.27, 0.022, 6, 24), steelCup, { y: 0.085, rx: Math.PI / 2 }), mesh(sphere(0.24, 18), mat(0xe0a02c, { roughness: 0.85 }), { y: 0.08, sy: 0.5 }));
+  for (const [bx, bz, c] of [[-0.1, 0.1, 0xf6e3b8], [0.08, 0.13, 0x5a2f1a], [0, 0.02, 0xf6e3b8], [0.12, -0.02, 0xf6e3b8], [-0.04, 0.17, 0x5a2f1a]]) bowl.add(mesh(sphere(0.04, 8), mat(c), { x: bx, y: 0.19 - (bx * bx + bz * bz) * 2, z: bz, sx: 1.4, shadow: false }));
+  holders.left.add(bowl); props.bowl = bowl;
+  const cane = new THREE.Group();   // a tall stick of sugarcane
+  for (let i = 0; i < 6; i++) {
+    cane.add(mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.36, 12), mat(i % 2 ? 0x8a4a78 : 0x7a3f6c, { roughness: 0.5 }), { y: -0.95 + i * 0.39 }));
+    cane.add(mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.045, 12), mat(0xd9c98a), { y: -0.76 + i * 0.39 }));
+  }
+  for (const [rz, len] of [[0.75, 0.75], [-0.65, 0.8], [0.25, 0.95], [-0.2, 0.9], [1.25, 0.5], [-1.15, 0.5]]) {
+    const leaf = new THREE.Group(); leaf.position.y = 1.3; leaf.rotation.z = rz; cane.add(leaf);
+    leaf.add(mesh(new THREE.ConeGeometry(0.075, len, 6), mat(0x4f9a35, { roughness: 0.7 }), { y: len / 2, sz: 0.35 }));
+  }
+  body.add(cane); props.cane = cane;
   for (const p of Object.values(props)) { p.scale.setScalar(0.001); p.visible = false; }
 
   // ---- head
@@ -353,8 +449,51 @@ function buildBen() {
   }
   for (const part of [hat, scarf, ...xmas.cuffs]) part.visible = false;
 
+  // ---- New Year (see setOutfit): a party hat, then a gym headband and wristbands; and the soot of a burnt pot
+  const newyear = {};
+  const partyHat = new THREE.Group(); partyHat.position.set(0.14, 0.92, 0.06); partyHat.rotation.set(0.08, 0, -0.24); head.add(partyHat);
+  partyHat.add(mesh(new THREE.ConeGeometry(0.4, 0.88, 28, 1, true), new THREE.MeshStandardMaterial({ map: partyTexture('#2f55d4', '#ffd23f'), roughness: 0.6 }), { y: 0.44 }));
+  const PR = seeded(12), tinsel = mat(0xffd23f, { roughness: 0.5, emissive: 0x6a4a00, emissiveIntensity: 0.3 });
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; partyHat.add(mesh(sphere(0.055 + PR() * 0.025, 8), tinsel, { x: Math.cos(a) * 0.4, y: 0.02 + (PR() - 0.5) * 0.05, z: Math.sin(a) * 0.4 })); }
+  for (let i = 0; i < 12; i++) { const u = PR() * 2 - 1, a = PR() * Math.PI * 2, r = Math.sqrt(1 - u * u); partyHat.add(mesh(sphere(0.055 + PR() * 0.025, 8), tinsel, { x: Math.cos(a) * r * 0.09, y: 0.9 + u * 0.09, z: Math.sin(a) * r * 0.09 })); }
+  partyHat.scale.setScalar(1.15);
+  newyear.partyHat = partyHat;
+  const terry = new THREE.MeshStandardMaterial({ map: headbandTexture(), roughness: 1, side: THREE.DoubleSide });
+  const headband = new THREE.Group(); headband.position.set(0, 0.4, -0.03); headband.rotation.x = -0.1; head.add(headband);
+  headband.add(mesh(new THREE.CylinderGeometry(0.88, 0.915, 0.21, 48, 1, true), terry, {}));
+  for (const [y, r] of [[0.105, 0.88], [-0.105, 0.915]]) headband.add(mesh(new THREE.TorusGeometry(r, 0.022, 6, 48), mat(0xe8482f, { roughness: 1 }), { y, rx: Math.PI / 2 }));
+  newyear.headband = headband; newyear.bands = [];
+  for (const side of ['left', 'right']) {
+    const band = mesh(new THREE.CylinderGeometry(0.16, 0.155, 0.15, 18, 1, true), terry, { y: -0.27 });
+    arms[side].elbow.add(band); newyear.bands.push(band);
+  }
+  for (const part of [partyHat, headband, ...newyear.bands]) part.visible = false;
+  // ---- January's Pongal outfit: a cream cloth with a gold border over one shoulder, and a garland of marigolds
+  const pongal = [];
+  const shawl = new THREE.Mesh(ribbon([[-0.3, -0.56, 0.43], [-0.31, -0.3, 0.47], [-0.32, 0.02, 0.48], [-0.33, 0.32, 0.4], [-0.35, 0.56, 0.18], [-0.36, 0.63, -0.04], [-0.35, 0.5, -0.27], [-0.33, 0.2, -0.43], [-0.32, -0.2, -0.46]], 0.38),
+    new THREE.MeshStandardMaterial({ map: shawlTexture(), roughness: 0.85, side: THREE.DoubleSide }));
+  torso.add(shawl); pongal.push(shawl);
+  // (one object for all the flowers: 34 separate ones would each be drawn on their own, for three weeks)
+  const garland = new THREE.Group(), GR = seeded(41), spot = new THREE.Object3D(), flower = new THREE.Color();
+  const flowers = new THREE.InstancedMesh(sphere(1, 10), mat(0xffffff, { roughness: 0.95 }), 34); garland.add(flowers);
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2, low = (1 + Math.cos(a)) / 2;   // low: 1 at the front of his chest, 0 behind his neck
+    const r = 0.085 + GR() * 0.012;
+    spot.position.set(Math.sin(a) * 0.37, 0.52 - Math.pow(low, 0.85) * 0.8, -0.24 + Math.pow(low, 0.45) * 0.74); spot.scale.set(r, r, r * 0.8); spot.updateMatrix();
+    flowers.setMatrixAt(i, spot.matrix); flowers.setColorAt(i, flower.set(i % 2 ? 0xf58a10 : 0xffc322));
+  }
+  garland.add(mesh(sphere(0.12, 12), mat(0xc8242b, { roughness: 0.95 }), { y: -0.4, z: 0.5, sz: 0.7 }), mesh(sphere(0.07, 10), mat(0xfdf6e6), { y: -0.53, z: 0.49, sz: 0.7 }));
+  torso.add(garland); pongal.push(garland);
+  for (const part of pongal) part.visible = false;
+  const soot = new THREE.Group(), sootMat = new THREE.MeshBasicMaterial({ color: 0x1b1816, transparent: true, opacity: 0.82 });
+  for (const [x, y, z, sx, sy] of [[-0.42, -0.16, 0.64, 0.2, 0.13], [0.45, -0.12, 0.62, 0.17, 0.14], [0.12, -0.44, 0.63, 0.24, 0.1], [-0.16, 0.36, 0.7, 0.2, 0.09],
+    [0.3, 0.38, 0.66, 0.15, 0.09], [0, -0.1, 0.78, 0.09, 0.07], [-0.3, -0.46, 0.56, 0.12, 0.09]]) {
+    soot.add(mesh(sphere(1, 14), sootMat, { x, y, z, sx, sy, sz: 0.05, rx: -y * 0.9, ry: x * 0.9, shadow: false }));
+  }
+  soot.scale.setScalar(0.001); soot.visible = false; head.add(soot); props.soot = soot;
+
   return { root, body, torso, head, neck, arms, legs, eyes, glasses, mouth, smile, open, visorPivot, visorMat, dots, laptop, holders, props, water, steam,
-    cocoaSteam, xmas, hands, skinMat, jacketMat, darkMat, logo, cheekMat };
+    cocoaSteam, coffeeSteam, xmas, newyear, pongal, ladduBall, strike, flame, hands, skinMat, jacketMat, darkMat, logo, cheekMat };
 }
 
 /** A small seeded random number generator (the same fluffy clumps every time). */
@@ -418,6 +557,71 @@ function knitTexture(base, light, dark, repX = 1, repY = 1, stripes = false) {
   return t;
 }
 
+/** Shiny party paper: slanting stripes and dots (the party hat, the popper). */
+function partyTexture(base, light) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = light; g.lineWidth = 11;
+  for (let x = -128; x < 256; x += 43) { g.beginPath(); g.moveTo(x, 128); g.lineTo(x + 90, 0); g.stroke(); }
+  g.fillStyle = '#ffffff';
+  for (let x = -128; x < 256; x += 43) for (const u of [0.2, 0.55, 0.9]) { g.beginPath(); g.arc(x + 21 + 90 * u, 128 - 128 * u, 5, 0, Math.PI * 2); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  return t;
+}
+
+/** A strip of cloth, `wide` across (in x), laid along the points. */
+function ribbon(points, wide) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n = 26, pos = [], uv = [], index = [], P = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    curve.getPointAt(i / n, P);
+    for (const side of [0, 0.5, 1]) { pos.push(P.x + (side - 0.5) * wide, P.y + (side === 0.5 ? 0.012 : 0), P.z + (side === 0.5 ? 0.02 * Math.sign(P.z) : 0)); uv.push(side, i / n); }
+    if (i < n) for (const k of [0, 1]) { const a = i * 3 + k; index.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index); geo.computeVertexNormals();
+  return geo;
+}
+
+/** Cream cotton with a broad gold border along both sides and across the ends. */
+function shawlTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fbf4e0'; g.fillRect(0, 0, 64, 256);
+  g.fillStyle = '#d99a1c'; g.fillRect(0, 0, 13, 256); g.fillRect(51, 0, 13, 256); g.fillRect(0, 0, 64, 20); g.fillRect(0, 236, 64, 20);
+  g.fillStyle = '#ffd766'; g.fillRect(4, 0, 4, 256); g.fillRect(56, 0, 4, 256); g.fillRect(0, 7, 64, 5); g.fillRect(0, 244, 64, 5);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Towelling, orange-red with two white stripes. */
+function headbandTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+  const g = c.getContext('2d'), R = seeded(9);
+  g.fillStyle = '#e8482f'; g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#fdf8ee'; g.fillRect(0, 9, 128, 5); g.fillRect(0, 18, 128, 5);
+  for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(70,0,0,0.12)'; g.fillRect(R() * 128, R() * 32, 1.5, 1.5); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return t;
+}
+
+/** His resolution for the year, in big letters: on screen the sheet is only some 30 px wide. */
+function resolutionTexture() {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fffdf4'; g.fillRect(0, 0, 192, 200);
+  g.fillStyle = '#2f55d4'; g.fillRect(0, 0, 192, 34);
+  g.fillStyle = '#ffffff'; g.font = '800 26px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('MY YEAR', 96, 19);
+  g.fillStyle = '#1f1c19'; g.font = '900 74px "Segoe UI", sans-serif';
+  g.fillText('GET', 96, 82); g.fillText('FIT!', 96, 152);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // lite: for the pet window, which renders in software (no GPU): no real-time shadows, lower pixel density,
 // and at most `fps` frames a second.
 // frameHeight: the height in CSS px that he is framed in, at the bottom of the canvas; a taller canvas only adds room
@@ -457,24 +661,37 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
   let state = 'idle', since = performance.now(), nextBlink = 1500, talkLevel = 0, dragYaw = 0, dragging = false, lastX = 0;
   let night = false, facing = 1, speaking = false, lookX = 0, lookY = 0, eyeX = 0, eyeY = 0, rTilt = 0, glassesZ = 0, waterLevel = 1;
   const propScale = {};
+  const vHandL = new THREE.Vector3(), vHandR = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  let viewW = 120, viewH = 150;   // the canvas in CSS px
   const qBody = new THREE.Quaternion(), qParent = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), eTilt = new THREE.Euler();
   // States where his eyes (and a little of his head) follow the mouse pointer.
   const NIGHT_MUG = new Set(['idle', 'talk', 'wave', 'quiet', 'sit', 'look']);
   const LOOKERS = new Set(['idle', 'sleepy', 'listen', 'sit', 'water', 'watch', 'happy', 'quiet', 'talk', 'hang', 'hangwave', 'cocoa']);
-  // Christmas: which way he turns, and when the hat bobs and the scarf flaps.
-  const FACE_WAY = new Set(['push', 'lift', 'carrot', 'tophat', 'throw', 'sled', 'skate']);
-  const HALF_WAY = new Set(['scoop', 'pat']);
+  // Seasons: which way he turns, and when a hat bobs and the scarf flaps.
+  const FACE_WAY = new Set(['push', 'lift', 'carrot', 'tophat', 'throw', 'sled', 'skate', 'light', 'peer', 'tug']);
+  const HALF_WAY = new Set(['scoop', 'pat', 'stir', 'stroke', 'ride']);
   const WINDY = new Set(['held', 'fly', 'sled', 'drop', 'dive', 'hang', 'run', 'skate', 'spin']);
-  const MOVING_XMAS = new Set(['walk', 'jacks', 'dance', 'wave', 'push', 'laugh', 'shake', 'startle', 'happy', 'kick']);
-  let outfit = { on: false }, tipA = 0, tipV = 0, lastBodyY = 0;
-  function applyOutfit(o) {
-    outfit = { on: !!o.on };
-    const x = ben.xmas, on = outfit.on;
-    x.hat.visible = on; x.scarf.visible = on;
-    for (const c of x.cuffs) c.visible = on;
-    for (const h of ben.hands) h.material = on ? x.mitten : ben.skinMat;
-    ben.cheekMat.opacity = on ? 0.6 : 0.45;   // a little rosy from the cold
+  const MOVING_XMAS = new Set(['walk', 'jacks', 'dance', 'wave', 'push', 'laugh', 'shake', 'startle', 'happy', 'kick', 'popper', 'cheer']);
+  // What he wears: 'christmas', 'party', 'gym', 'pongal' or null (his own clothes); and what is in his late-night mug.
+  let outfit = null, cup = null, tipA = 0, tipV = 0, lastBodyY = 0, bandDown = 0, ropeTurn = 0, eaten = 0;
+  function applyOutfit(name) {
+    outfit = name;
+    const x = ben.xmas, n = ben.newyear, xmas = name === 'christmas';
+    x.hat.visible = xmas; x.scarf.visible = xmas;
+    for (const c of x.cuffs) c.visible = xmas;
+    for (const h of ben.hands) h.material = xmas ? x.mitten : ben.skinMat;
+    ben.cheekMat.opacity = xmas ? 0.6 : 0.45;   // a little rosy from the cold
+    n.partyHat.visible = name === 'party';
+    n.headband.visible = name === 'gym';
+    for (const b of n.bands) b.visible = name === 'gym';
+    for (const part of ben.pongal) part.visible = name === 'pongal';
   }
+  /** That did not taste good: eyes screwed up, tongue out, a shudder. */
+  function yuck(target, t) {
+    target.eyesOpen = 0.05; target.browY = -0.06; target.mouthOpen = 0.65; target.headX = -0.06;
+    target.headY = Math.sin(t / 55) * 0.22; target.bodyRotZ = Math.sin(t / 45) * 0.03;
+  }
+  const ease01 = (p) => (p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p));
   if (orbit) {
     canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
     addEventListener('pointerup', () => { dragging = false; });
@@ -483,6 +700,7 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    viewW = w; viewH = h;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false);
       const fh = frameHeight && frameHeight < h ? frameHeight : h;
@@ -848,13 +1066,198 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
         target.lUpperZ = -2.9; target.rUpperZ = 2.9; target.lLegZ = -0.08; target.rLegZ = 0.08;
         target.eyesOpen = 0.2; target.mouthOpen = 0.3; target.bodyRotZ = -facing * 1.2;
         break;
+
+      // ---- New Year
+      case 'popper':   // tugs at a party popper, and up it goes (the page throws the confetti at 0.9 s)
+        target.popper = 1;
+        if (s < 0.9) {
+          const tug = s > 0.35 ? Math.sin(t / 28) * 0.06 : 0;
+          target.lUpperX = -1.0; target.lUpperZ = 0.5; target.lElbowX = -0.95 + tug; target.rUpperX = -1.05; target.rUpperZ = -0.4; target.rElbowX = -1.0 - tug;
+          target.eyesOpen = 0.35; target.browY = -0.02; target.bodyY = -0.12; target.headX = 0.12;
+        } else {
+          target.rUpperZ = 2.55; target.rElbowZ = 0.15; target.lUpperZ = -2.3; target.lElbowZ = -0.4 + Math.sin(t / 110) * 0.3;
+          target.bodyY = Math.abs(Math.sin((s - 0.9) * 6)) * 0.28; target.mouthOpen = 0.7; target.browY = 0.06; target.headX = -0.15;
+        }
+        break;
+      case 'resolve': case 'crossoff': {   // writes his resolution down; ten days later he crosses it out
+        const off = state === 'crossoff', writing = off ? s > 0.8 && s < 1.9 : s % 1.8 < 1.2;
+        target.board = 1; target.pencil = 1;
+        target.lUpperX = -0.95; target.lUpperZ = 0.25; target.lElbowX = -0.95;
+        target.rUpperX = -0.95; target.rUpperZ = -0.4 + (off ? Math.min(1, Math.max(0, (s - 0.8) / 1.1)) * 0.45 : 0); target.rElbowX = -0.95 + (writing ? Math.sin(t / 50) * 0.14 : 0);
+        target.headX = writing ? 0.2 : 0.04; target.headY = writing ? -0.12 : 0;
+        if (off) { target.strike = s > 0.8 ? Math.min(1, (s - 0.8) / 1.0) : 0; target.eyesOpen = 0.7; if (s > 2.1) { target.eyesOpen = 0.35; target.headZ = 0.08; } }
+        else target.browY = writing ? -0.03 : 0.05;
+        break;
+      }
+      case 'curl': {   // curls a barbell far too big for him: up with a heave, wobble, down again
+        const c = s % 1.9, up = c < 0.55 ? ease01(c / 0.55) : c < 1.15 ? 1 : 1 - ease01((c - 1.15) / 0.6), hold = c > 0.5 && c < 1.15 ? 1 : 0;
+        target.barbell = 1;
+        target.lUpperX = target.rUpperX = -0.32 - up * 0.2; target.lUpperZ = -0.16; target.rUpperZ = 0.16;
+        target.lElbowX = target.rElbowX = -0.15 - up * 2.0;
+        target.lLegZ = -0.2; target.rLegZ = 0.2; target.bodyY = -0.06 - (1 - up) * 0.08;
+        target.bodyRotZ = hold * Math.sin(t / 60) * 0.035; target.headX = -0.12 * up; target.headZ = hold * Math.sin(t / 45) * 0.03;
+        target.eyesOpen = up > 0.2 ? 0.25 : 0.9; target.mouthOpen = up > 0.2 ? 0.4 : 0; target.browY = up > 0.2 ? -0.05 : 0.03;
+        break;
+      }
+      case 'flex': {   // both arms up: look at those muscles
+        const p = Math.sin(t / 170) * 0.5 + 0.5;
+        target.lUpperZ = -1.5; target.rUpperZ = 1.5; target.lElbowZ = -1.55 - p * 0.35; target.rElbowZ = 1.55 + p * 0.35;
+        target.lLegZ = -0.14; target.rLegZ = 0.14; target.bodyY = p * 0.03; target.headZ = Math.sin(t / 420) * 0.14; target.headX = -0.1; target.eyesOpen = 0.4; target.browY = 0.05;
+        break;
+      }
+      case 'skiprope': {   // a hop each time the rope comes round
+        target.skiprope = 1;
+        target.lUpperZ = -0.5; target.rUpperZ = 0.5; target.lElbowX = -0.7; target.rElbowX = -0.7; target.lElbowZ = -0.35; target.rElbowZ = 0.35;
+        target.bodyY = Math.pow(Math.max(0, Math.cos(ropeTurn)), 0.8) * 0.36; target.lLegX = target.rLegX = -target.bodyY * 0.5;
+        target.browY = 0.03; target.mouthOpen = 0.25; target.headX = -0.04;
+        break;
+      }
+      case 'tangled':  // sat down hard with the rope round his feet
+        target.skiprope = 1;
+        target.bodyY = -0.82; target.lLegX = -1.65; target.rLegX = -1.75; target.lLegZ = 0.1; target.rLegZ = -0.1;
+        target.lUpperZ = -0.5; target.rUpperZ = 0.5; target.lUpperX = -0.6; target.rUpperX = -0.6; target.lElbowX = -0.4; target.rElbowX = -0.4;
+        target.eyesOpen = s < 0.7 ? 1.3 : 0.6; target.browY = s < 0.7 ? 0.07 : -0.03; target.glassesZ = 0.22; target.headX = s < 0.7 ? -0.1 : 0.2;
+        break;
+      case 'tree': {   // yoga: on one leg, palms together, eyes shut, wobbling more and more
+        const w = Math.min(1, s / 4) ** 2;
+        target.rLegZ = 0.85; target.rLegX = -0.35; target.lLegZ = 0.05;
+        target.lUpperX = -0.95; target.lUpperZ = 0.5; target.lElbowX = -1.15; target.rUpperX = -0.95; target.rUpperZ = -0.5; target.rElbowX = -1.15;
+        target.bodyRotZ = -0.04 + Math.sin(s * 1000 / (170 - w * 60)) * (0.02 + w * 0.2); target.eyesOpen = w > 0.55 ? 1.1 : 0.05; target.headX = 0.05; target.browY = w > 0.55 ? 0.06 : 0.02;
+        break;
+      }
+      case 'topple':   // arms going like windmills, over he goes
+        target.rLegZ = 0.9; target.lUpperZ = -0.35 + Math.sin(t / 45) * 0.35; target.rUpperZ = 1.6 + Math.sin(t / 45) * 0.9;   // (the arm he falls towards stays low, or it leaves the picture)
+        target.bodyRotZ = -Math.min(1, s / 0.55) * 0.5; target.eyesOpen = 1.35; target.mouthOpen = 0.6; target.browY = 0.08; target.glassesZ = 0.25;
+        break;
+      case 'snack': {  // a dumbbell in one hand, a laddu in the other; the laddu wins
+        const curling = s < 5.6, c = s % 2.1, bite = c > 0.7 && c < 1.5, slow = Math.max(0.25, 1 - s / 6);
+        target.laddu = 1;
+        if (curling) { target.dumbbell = 1; target.rUpperZ = 0.2; target.rElbowX = -0.3 - (0.5 - 0.5 * Math.cos(s * 3.2 * slow)) * 1.6 * slow; }
+        else { target.rUpperX = -0.7; target.rUpperZ = -0.35; target.rElbowX = -1.35; }   // a hand on his tummy
+        if (bite) { target.lUpperX = -1.4; target.lUpperZ = 0.32; target.lElbowX = -1.75; target.headX = 0.05; target.mouthOpen = c < 1.0 ? 0.7 : 0; target.eyesOpen = 0.3; }
+        else { target.lUpperX = -0.8; target.lUpperZ = 0.05; target.lElbowX = -1.2; target.mouthOpen = c > 1.5 || c < 0.4 ? Math.max(0, Math.sin(t / 70)) * 0.3 : 0; target.eyesOpen = curling ? 0.8 : 0.35; }
+        target.headZ = curling ? 0 : Math.sin(t / 300) * 0.08; target.browY = 0.03;
+        target.eaten = Math.min(3, Math.floor((s + 1.1) / 2.1)) ;
+        break;
+      }
+      case 'nap':      // sound asleep on his yoga mat, the dumbbell still in his hand and the headband over his eyes
+        target.dumbbell = 1; target.bandDown = 1;
+        target.bodyY = -0.82; target.lLegX = -1.5; target.rLegX = -1.42; target.lLegZ = -0.12; target.rLegZ = 0.12;
+        target.lUpperZ = -0.35; target.rUpperZ = 0.55; target.lElbowX = -0.4; target.rElbowX = -0.2;
+        target.headX = 0.2 + Math.sin(t / 1300) * 0.07; target.headZ = 0.2; target.eyesOpen = 0.04; target.mouthOpen = 0.18 + Math.max(0, Math.sin(t / 1300)) * 0.3;
+        break;
+      case 'smoothie': {   // sits with something green and healthy; eyes it, sips, and regrets it
+        target.smoothie = 1;
+        target.bodyY = -0.82; target.lLegX = -1.45 + Math.sin(t / 700) * 0.1; target.rLegX = -1.45 - Math.sin(t / 700) * 0.1;
+        target.lUpperX = -0.85; target.lUpperZ = 0.15; target.lElbowX = -1.15; target.rUpperX = -0.3; target.rUpperZ = 0.35; target.rElbowX = -0.4;
+        const c = s % 6.5;
+        if (c < 1.8) { target.headX = 0.22; target.headZ = 0.14; target.browY = -0.03; target.eyesOpen = 0.7; }                                     // is it meant to smell like that?
+        else if (c < 3.2) { target.lUpperX = -1.3; target.lUpperZ = 0.3; target.lElbowX = -1.6; target.headX = 0.02; target.eyesOpen = 0.6; }        // a sip
+        else if (c < 4.9) yuck(target, t);
+        else { target.eyesOpen = 0.85; target.browY = 0.05; target.headX = 0.05; }                                                                    // healthy, though
+        break;
+      }
+      case 'light':    // crouched, holding a match to the fire under the pot
+        target.match = 1;
+        target.bodyY = -0.42; target.lLegX = -0.75; target.rLegX = -0.75; target.rUpperX = -1.15; target.rUpperZ = 0.05; target.rElbowX = -0.15 + Math.sin(t / 60) * 0.03;
+        target.lUpperX = 0.4; target.lUpperZ = -0.4; target.headX = 0.2; target.eyesOpen = 0.6; target.browY = -0.02;
+        break;
+      case 'peer':     // bending over the pot to see what happened to it
+        target.bodyY = -0.38; target.lLegX = -0.7; target.rLegX = -0.7; target.lUpperX = 0.5; target.rUpperX = 0.5; target.lUpperZ = -0.3; target.rUpperZ = 0.3;
+        target.headX = 0.32; target.headZ = Math.sin(t / 260) * 0.12; target.eyesOpen = 1.15; target.browY = 0.05;
+        break;
+      case 'sooty':    // it did go off: a black face, two blinking eyes and a cough
+        target.soot = 1;
+        target.lUpperZ = -0.35; target.rUpperZ = 0.35; target.eyesOpen = s % 0.9 < 0.16 ? 0.05 : 1.3; target.browY = 0.06; target.glassesZ = 0.25;
+        if (s > 1.1 && s < 1.7) { target.mouthOpen = 0.45; target.headX = 0.14; target.rUpperX = -1.5; target.rUpperZ = -0.4; target.rElbowX = -1.9; }
+        break;
+      case 'cheer':    // both arms up, looking at the sky
+        target.lUpperZ = -2.5 - Math.sin(t / 130) * 0.2; target.rUpperZ = 2.5 - Math.sin(t / 130) * 0.2; target.lElbowZ = -0.2; target.rElbowZ = 0.2;
+        target.bodyY = Math.abs(Math.sin(t / 190)) * 0.2; target.headX = -0.28; target.mouthOpen = 0.55; target.browY = 0.06; target.eyesOpen = 1.1;
+        break;
+
+      // ---- January: kites and Pongal
+      case 'tug': {    // pulling with all his weight on the other end of a sugarcane
+        const pull = 0.5 + 0.5 * Math.sin(t / 150);
+        target.lUpperX = target.rUpperX = -1.75 + pull * 0.25; target.lElbowX = target.rElbowX = -0.15 - pull * 0.7; target.lUpperZ = 0.22; target.rUpperZ = -0.22;
+        target.bodyRotZ = facing * (0.1 + pull * 0.16); target.bodyY = -0.1 - pull * 0.08; target.lLegX = -0.45; target.rLegX = 0.35;
+        target.eyesOpen = pull > 0.4 ? 0.2 : 0.9; target.browY = -0.04; target.mouthOpen = 0.35; target.headX = -0.1;
+        break;
+      }
+      case 'dangle':   // both hands on the kite string, and no ground under his feet
+        target.lUpperZ = -2.85; target.rUpperZ = 2.85; target.lElbowZ = 0.12; target.rElbowZ = -0.12;
+        target.lLegX = Math.sin(t / 130) * 0.6; target.rLegX = -Math.sin(t / 130) * 0.6; target.bodyRotZ = Math.sin(t / 420) * 0.1;
+        target.eyesOpen = 1.25; target.browY = 0.07; target.mouthOpen = 0.45; target.headX = 0.14; target.headY = Math.sin(t / 500) * 0.3;
+        break;
+      case 'sad':      // there it goes: he reaches after it, then his shoulders drop
+        if (s < 1.1) { target[facing > 0 ? 'rUpperZ' : 'lUpperZ'] = facing * 2.3; target.headX = -0.35; target.eyesOpen = 1.25; target.browY = 0.07; target.mouthOpen = 0.5; target.bodyRotZ = -facing * 0.08; }
+        else { target.headX = 0.3; target.headZ = 0.08; target.bodyY = -0.07; target.lUpperX = target.rUpperX = -0.12; target.lUpperZ = -0.02; target.rUpperZ = 0.02; target.eyesOpen = 0.45; target.browY = -0.03; }
+        break;
+      case 'coffee': { // sits and pulls his filter coffee: a long pour from tumbler to davara, a sniff, a sip
+        const c = s % 9.5;
+        target.bodyY = -0.82; target.lLegX = -1.45 + Math.sin(t / 700) * 0.08; target.rLegX = -1.45 - Math.sin(t / 700) * 0.08;
+        if (c < 4.4) {
+          const high = c < 0.7 ? 0 : c < 3.6 ? 1 - Math.pow(Math.cos((c - 0.7) / 2.9 * Math.PI * 2) * 0.5 + 0.5, 2) : 0;
+          target.tumbler = target.davara = 1; target.stream = c > 0.85 && c < 3.45 ? 1 : 0;
+          target.lUpperX = -0.62 + high * 0.14; target.lUpperZ = 0.42; target.lElbowX = -0.75 + high * 0.2;
+          target.rUpperX = -1.25 - high * 1.15; target.rUpperZ = -0.42; target.rElbowX = -0.8 + high * 0.55; target.rTilt = c > 0.6 && c < 3.6 ? 1.75 : 0;
+          target.headX = 0.12 - high * 0.25; target.browY = 0.04; target.eyesOpen = 0.95;
+        } else {
+          target.coffee = 1; target.lUpperX = -0.85; target.lUpperZ = 0.15; target.lElbowX = -1.15; target.rUpperX = -0.3; target.rUpperZ = 0.35; target.rElbowX = -0.4;
+          if (c < 5.8) { target.headX = 0.2; target.eyesOpen = 0.1; target.browY = 0.03; }                                                              // mmm, that smell
+          else if (c < 7.4) { target.lUpperX = -1.3; target.lUpperZ = 0.3; target.lElbowX = -1.6; target.headX = 0.02; target.eyesOpen = 0.35; }      // a sip
+          else { target.headX = -0.14; target.eyesOpen = 0.06; target.browY = 0.06; target.mouthOpen = c < 8.4 ? 0.5 : 0; }                            // ahh
+        }
+        break;
+      }
+      case 'stir': {   // stirring the pot beside him
+        const right = facing > 0;
+        target.ladle = 1;
+        target[right ? 'rUpperZ' : 'lUpperZ'] = facing * (1.72 + Math.sin(t / 210) * 0.08); target[right ? 'rUpperX' : 'lUpperX'] = -0.25 + Math.cos(t / 210) * 0.2;
+        target[right ? 'lUpperZ' : 'rUpperZ'] = -facing * 0.75; target[right ? 'lElbowZ' : 'rElbowZ'] = facing * 1.45;
+        target.bodyRotZ = -facing * 0.06; target.headX = 0.2; target.headY = facing * 0.2; target.headZ = Math.sin(t / 600) * 0.05; target.browY = 0.02;
+        break;
+      }
+      case 'stroke': { // a cow's nose, very gently
+        const right = facing > 0;
+        target[right ? 'rUpperX' : 'lUpperX'] = -0.95 + Math.sin(t / 260) * 0.14; target[right ? 'rUpperZ' : 'lUpperZ'] = facing * 0.55; target[right ? 'rElbowX' : 'lElbowX'] = -0.15;
+        target.headX = 0.16; target.headY = facing * 0.2; target.headZ = facing * 0.06; target.eyesOpen = 0.55; target.browY = 0.05; target.bodyRotZ = facing * 0.05;
+        break;
+      }
+      case 'eat': {    // sits with a bowl of sweet pongal
+        const c = s % 1.7, bite = c > 0.55 && c < 1.1;
+        target.bowl = 1; target.bodyY = -0.82; target.lLegX = -1.45; target.rLegX = -1.45;
+        target.lUpperX = -0.8; target.lUpperZ = 0.2; target.lElbowX = -1.05;
+        if (bite) { target.rUpperX = -1.45; target.rUpperZ = -0.35; target.rElbowX = -1.7; target.mouthOpen = 0.6; target.headX = 0.02; target.eyesOpen = 0.4; }
+        else { target.rUpperX = -0.85; target.rUpperZ = -0.45; target.rElbowX = -0.95; target.mouthOpen = Math.max(0, Math.sin(t / 75)) * 0.3; target.headX = 0.15; target.eyesOpen = 0.3; target.headZ = Math.sin(t / 260) * 0.08; }
+        target.browY = 0.05;
+        break;
+      }
+      case 'canestick': case 'caneface': {   // a stick of sugarcane as tall as he is, behind him or in front; now and then he bites a piece off
+        const c = s % 2.4, bite = c > 1.0 && c < 1.7;
+        const way = state === 'canestick' ? -facing : facing, right = way > 0;
+        target.cane = 1; target[right ? 'rUpperX' : 'lUpperX'] = -0.75; target[right ? 'rUpperZ' : 'lUpperZ'] = way * (bite ? -0.05 : 0.12); target[right ? 'rElbowX' : 'lElbowX'] = bite ? -1.15 : -0.85;
+        target[right ? 'lUpperZ' : 'rUpperZ'] = -way * 0.75; target[right ? 'lElbowZ' : 'rElbowZ'] = way * 1.45;
+        target.headY = way * (bite ? 0.45 : -0.25); target.headZ = bite ? -way * 0.14 : 0; target.mouthOpen = bite ? 0.6 : Math.max(0, Math.sin(t / 80)) * 0.25; target.eyesOpen = bite ? 0.35 : 0.85; target.browY = 0.03;
+        break;
+      }
+      case 'salute':   // very straight, hand to his brow
+        target.rUpperZ = 2.3; target.rUpperX = -0.55; target.rElbowZ = 1.15; target.lUpperZ = -0.06; target.headX = -0.12; target.bodyY = 0.02; target.browY = 0.02;
+        break;
+      case 'ride':     // sitting on the back of a cart, waving
+        target.bodyY = -0.82; target.lLegX = -1.35 + Math.sin(t / 260) * 0.12; target.rLegX = -1.35 - Math.sin(t / 260) * 0.12;
+        target[facing > 0 ? 'lUpperZ' : 'rUpperZ'] = -facing * 2.4; target[facing > 0 ? 'lElbowZ' : 'rElbowZ'] = -facing * (0.2 + Math.sin(t / 110) * 0.5); target[facing > 0 ? 'rUpperX' : 'lUpperX'] = -0.3; target.bodyRotZ = Math.sin(t / 130) * 0.03; target.browY = 0.04; target.mouthOpen = 0.2;
+        break;
     }
     // Late in the day he keeps his mug in his left hand and his eyes get heavy, whatever he is doing with the other hand.
     if (night && NIGHT_MUG.has(state)) {
       target.mug = 1; target.lUpperX = -0.85; target.lUpperZ = 0.15; target.lElbowX = -1.15; target.lElbowZ = 0;
       target.eyesOpen = Math.min(target.eyesOpen, 0.62);
     }
-    if (outfit.on && target.mug) { target.mug = 0; target.cocoa = 1; }   // in December his late-night mug is hot cocoa
+    if (cup && target.mug) {   // his late-night mug: hot cocoa in December, a green smoothie at New Year (he sips, and shudders), filter coffee in January
+      target.mug = 0; target[cup] = 1;
+      if (cup === 'smoothie' && state === 'sleepy' && s % 10 > 4.6 && s % 10 < 6) yuck(target, t);
+    }
     if (LOOKERS.has(state)) { target.headY += lookX * 0.4; target.headX += lookY * 0.2; }
 
     ben.body.position.y = lerp(ben.body.position.y, target.bodyY, k);
@@ -891,21 +1294,53 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
       h.quaternion.copy(qParent.invert().multiply(qBody));
       if (side === 'right' && rTilt > 0.01) h.quaternion.multiply(qTilt.setFromEuler(eTilt.set(0, 0, rTilt)));
     }
+    // the barbell and the skipping rope hang between his hands
+    if (ben.props.barbell.visible || ben.props.skiprope.visible) {
+      const l = ben.body.worldToLocal(ben.arms.left.hand.getWorldPosition(vHandL)), r = ben.body.worldToLocal(ben.arms.right.hand.getWorldPosition(vHandR));
+      ben.props.barbell.position.set((l.x + r.x) / 2, (l.y + r.y) / 2, (l.z + r.z) / 2 + 0.13);
+      ben.props.barbell.rotation.z = Math.atan2(r.y - l.y, r.x - l.x);
+      if (state === 'skiprope') ropeTurn = (s / 0.56) * Math.PI * 2 + Math.PI * 0.9;
+      else ropeTurn = lerp(ropeTurn - Math.floor(ropeTurn / (Math.PI * 2)) * Math.PI * 2, -1.05, k);   // tangled round his feet
+      const g = ben.props.skiprope, v = propScale.skiprope || 0.001, long = state === 'skiprope' ? 1.95 - Math.cos(ropeTurn) * 0.62 : 1.15;
+      g.position.set((l.x + r.x) / 2, (l.y + r.y) / 2, (l.z + r.z) / 2);
+      g.rotation.x = ropeTurn; g.scale.set(v * Math.abs(r.x - l.x) / 2, v * long, v);
+    }
+    for (const [prop, side, dy, dz, tilt] of [[ben.props.ladle, facing, 0.08, 0.05, 0.55 * facing], [ben.props.cane, state === 'canestick' ? -facing : facing, 0.25, 0.1, -0.08 * facing]]) {
+      if (!prop.visible || (prop === ben.props.cane && !target.cane)) continue;   // (it stays where it was as it shrinks away)
+      const p = ben.body.worldToLocal(ben.arms[side > 0 ? 'right' : 'left'].hand.getWorldPosition(vHandL));
+      prop.position.set(p.x, p.y + dy, p.z + dz); prop.rotation.z = tilt;
+    }
+    if (ben.props.stream.visible) {   // coffee, from the lip of the tumbler down into the davara
+      const top = ben.body.worldToLocal(ben.arms.right.hand.getWorldPosition(vHandR)), low = ben.body.worldToLocal(ben.arms.left.hand.getWorldPosition(vHandL)), g = ben.props.stream;
+      top.x -= 0.16; top.y += 0.06; top.z += 0.12; low.x += 0.02; low.y += 0.16; low.z += 0.16;
+      g.position.set((top.x + low.x) / 2, (top.y + low.y) / 2, (top.z + low.z) / 2);
+      const v = propScale.stream || 0.001;
+      g.scale.set(v, Math.max(0.05, top.distanceTo(low)) * v, v); g.quaternion.setFromUnitVectors(UP, top.sub(low).normalize());
+    }
+    eaten = lerp(eaten, target.eaten || 0, k * 1.5);
+    ben.ladduBall.scale.setScalar(1 - eaten * 0.2);
+    ben.strike.visible = !!target.strike; ben.strike.scale.x = target.strike || 0.001;
+    if (ben.props.match.visible) ben.flame.scale.set(0.055 + Math.sin(t / 37) * 0.008, 0.1 + Math.sin(t / 23) * 0.02, 0.055);
     waterLevel = lerp(waterLevel, target.waterLevel || (state === 'sip' ? waterLevel : 1), k * 0.5);
     ben.water.scale.y = waterLevel; ben.water.position.y = -0.21 + 0.15 * waterLevel;
-    for (const [cup, puffs] of [[ben.props.mug, ben.steam], [ben.props.cocoa, ben.cocoaSteam]]) {
+    for (const [cup, puffs] of [[ben.props.mug, ben.steam], [ben.props.cocoa, ben.cocoaSteam], [ben.props.coffee, ben.coffeeSteam]]) {
       if (cup.visible) puffs.forEach((puff, i) => {
         const c = ((t / 1600) + i / puffs.length) % 1;
         puff.position.set(Math.sin(c * 6 + i) * 0.04, 0.2 + c * 0.35, 0); puff.material.opacity = Math.sin(c * Math.PI) * 0.5;
       });
     }
-    // the Santa hat's tip bounces when he moves, and the scarf flaps in the wind when he is carried, thrown or riding
-    if (outfit.on) {
+    // the tip of his hat bounces when he moves, and the scarf flaps in the wind when he is carried, thrown or riding
+    if (outfit) {
       const lift = ben.body.position.y - lastBodyY; lastBodyY = ben.body.position.y;
       const windy = WINDY.has(state), wobble = windy ? Math.sin(t / 120) * 0.3 : MOVING_XMAS.has(state) ? Math.sin(t / 180) * 0.12 : 0;
       tipV += ((wobble - tipA) * 60 - tipV * 6) * dt - lift * 25;
       tipA = Math.max(-0.8, Math.min(0.8, tipA + tipV * dt));
       ben.xmas.hatTip.rotation.z = -0.1 + tipA * 0.6;
+      ben.newyear.partyHat.rotation.z = -0.24 - tipA * 0.22;   // (held on by an elastic)
+      bandDown = lerp(bandDown, target.bandDown || 0, k * 0.6);   // the headband slips down over his eyes for a nap
+      ben.newyear.headband.position.y = 0.4 - bandDown * 0.33;
+      ben.newyear.headband.scale.set(1 + bandDown * 0.04, 1 + bandDown * 0.5, 1 + bandDown * 0.06);
+      ben.newyear.headband.rotation.set(-0.1 + bandDown * 0.1, 0, bandDown * -0.08);
       for (const [i, tail] of ben.xmas.tails.entries()) {
         tail.pivot.rotation.x = lerp(tail.pivot.rotation.x, windy ? -1.0 + Math.sin(t / 70 + i) * 0.35 : 0.08, k);
         tail.pivot.rotation.z = lerp(tail.pivot.rotation.z, tail.rz + (windy ? Math.sin(t / 90 + i * 2) * 0.5 : Math.sin(t / 900 + i) * 0.05), k);
@@ -973,9 +1408,9 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
       const y = ben.root.rotation.y; ben.root.rotation.y = y - Math.round(y / (Math.PI * 2)) * Math.PI * 2;
       state = next; since = performance.now();
     },
-    // The Christmas outfit: { on }.
-    setOutfit(o) { if (!!o.on !== outfit.on) applyOutfit(o); },
-    get outfit() { return { ...outfit }; },
+    // What he wears ('christmas', 'party', 'gym', 'pongal' or null) and what replaces his late-night mug ('cocoa', 'smoothie', 'coffee' or null).
+    setOutfit(name, drink = null) { cup = drink; if ((name || null) !== outfit) applyOutfit(name || null); },
+    get outfit() { return outfit; },
     setFps(n) { minGap = 1000 / n - 2; },
     // In the air: the soft shadow under his feet goes (the page draws one on the floor instead).
     setAirborne(on) { ground.visible = !on; },
@@ -988,6 +1423,11 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
     setNight(on) { night = !!on; },
     // Where the mouse pointer is, from -1 to 1 each way (0, 0: straight ahead). His eyes and head follow it.
     setLook(x, y) { lookX = Math.max(-1, Math.min(1, x)); lookY = Math.max(-1, Math.min(1, y)); },
+    // Where a hand ('left' or 'right' of the picture) is, in px from the bottom left corner of the canvas: a kite's string starts there.
+    handPoint(side) {
+      const p = ben.arms[side].hand.getWorldPosition(vHandL).project(camera);
+      return { x: (p.x + 1) / 2 * viewW, y: (p.y + 1) / 2 * viewH };
+    },
     pause() { if (running) { cancelAnimationFrame(raf); running = false; } },
     resume() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } },
     get state() { return state; },

@@ -10,7 +10,7 @@ There are two versions:
 
 ## Install Ben-lite on Windows
 
-1. Open the [latest release](https://github.com/abishlal/ben-deskmate/releases/latest) and, under **Assets**, download `Ben-Setup-1.0.0.exe` (the number goes up with each new version).
+1. Open the [latest release](https://github.com/abishlal/ben-deskmate/releases/latest) and, under **Assets**, download `Ben-Setup-1.1.0.exe` (the number goes up with each new version).
    If your browser holds the download back, choose **Keep**.
 2. Open the downloaded file. You don't need administrator rights.
 3. **Windows will show a warning, because the app isn't signed yet.** In the blue "Windows protected your PC" window, click **More info**, then **Run anyway**.
@@ -158,7 +158,39 @@ He picks something every minute or so, at random and never the same activity twi
 
 Each of these can be switched off under **Animations** on the settings page (rope climbing, beach ball, reading, jumping jacks and dance, paper plane, dozing, the abseil entrance, the climb-out exit, the rope catch and the rope when you call him). He changes at once: one that is playing when you switch it off stops. Walking, sitting, coding and yawning always stay.
 
-**Christmas**
+**Seasonal themes**
+
+He dresses up for the season and gets things to do that belong to it: Christmas from 1 to 31 December, New Year from 1 to 10 January, kites and Pongal from 11 to 31 January. The dates are in `server/web/pet/seasons.js`, which full Ben and Ben-lite share. The settings page has a **Seasonal theme** section: **By the calendar** (he checks the date himself, so a theme starts and ends at midnight), **New Year**, **Kites and Pongal** or **Christmas** (to try one at any time), or **Off**. Every part in the tables below has its own switch. Claude can change these too ("turn off the seasonal theme", "no more snowball fights").
+
+**A special scene each day:** in January, the first thing he does once he sees you each day (7 am to 10 pm, with Stay on screen on) is the scene picked for that date: his resolution up to the 10th, the Pongal pot or the cow from the 11th to the 22nd (never the same two days running), the paper planes on the 25th and 26th, and his filter coffee on the other days. Somebody who has just installed him between the 11th and the 22nd sees the pot boil over straight away. If the scene is cut short he does it again later. The list is in `seasons.js`.
+
+**New Year (1 to 10 January)**
+
+"New year, new Ben": he has decided to get fit, and it goes a little more wrong every day. Confetti, steam and smoke are drawn by `server/web/pet/festive.js`.
+
+| What | When |
+|---|---|
+| New Year outfit | A party hat on 1 to 3 January, then a gym headband and wristbands. His late-night mug becomes a green smoothie. |
+| First hello of the year | Once a year, the first time he notices you moving the mouse from 1 to 10 January: a party popper, confetti, "Happy New Year!" and a little dance. If he is hidden away he comes up for it, during the day only (on 1 January at any hour). It waits until calls, meetings and pauses are over. |
+| Getting fit | Stay on screen: a different scene each day. 1 to 3 January he writes "Get fit!" on a list, 4 lifts weights, 5 skips rope and trips, 6 does yoga and falls over, 7 has a dumbbell in one hand and a laddu in the other, 8 naps on the yoga mat, 9 and 10 crosses "Get fit!" off the list. |
+| Green smoothie | Stay on screen: sits down with it and pulls a face at every sip. |
+| Balloon entrance | The morning briefing and meeting follow-ups (and now and then another message): he floats down under five balloons, which pop one by one just before he lands. This replaces the red umbrella. |
+
+**Kites and Pongal (11 to 31 January)**
+
+The kite he comes in on and the paper planes are drawn by `server/web/pet/sky.js`.
+
+| What | When |
+|---|---|
+| Pongal outfit | A cream cloth with a gold border over one shoulder, and a garland of marigolds. His late-night mug becomes filter coffee. |
+| Filter coffee | Stay on screen: sits down, pours it from high up into the davara, smells it, sips, "ahh". The most likely one at night. |
+| Pongal pot | Stay on screen, daytime, 11 to 22 January: lights a fire under a clay pot and stirs. It boils over ("Pongalo Pongal!", with marigold petals), or he looks away and it burns, or it is perfect and he eats a bowl of it. |
+| The cow and the sugarcane | Stay on screen, daytime, 11 to 22 January: a cow with painted horns comes in from the nearer edge. She steals his sugarcane, or he gives it to her and strokes her nose, or neither lets go. |
+| Republic Day paper planes | Stay on screen, daytime, 25 and 26 January: throws three paper planes that loop the loop with saffron, white and green trails, and salutes. |
+| Kite entrance | The morning briefing and meeting follow-ups (and now and then another message): he glides in hanging from a big kite. This replaces the red umbrella. |
+| Bullock cart exit | Now and then when he leaves: a bullock cart comes along, he hops on the back and waves until he is off the screen. |
+
+**Christmas (December)**
 
 From 1 to 31 December he dresses up and plays in the snow. Nothing falls on the desktop: snow settles along the taskbar only where he plays, and melts away afterwards. The snow, snowballs, snowman and powder are drawn by `server/web/pet/snow.js`: the ground snow is a height field, so a ball rolled through it picks the snow up and grows, leaving a packed track behind.
 
@@ -175,11 +207,9 @@ From 1 to 31 December he dresses up and plays in the snow. Nothing falls on the 
 | Snow dive and sled exits | Now and then when he leaves: dives head first down past the taskbar in a spray of powder, or a sled slides in and he rides it off the edge of the screen. |
 | Powder snow landing | Throw him hard: he lands in a puff of powder snow, then gets his bearings. |
 
-The settings page has a **Christmas** section: the theme is **Auto (December)**, **On** (all year, to try it out) or **Off**, and each part above has its own switch. With Auto he checks the date himself, so it starts and ends at midnight. Claude can change these too ("turn off the Christmas theme", "no more snowball fights").
-
 **See them all**
 
-Open http://127.0.0.1:47821/pet/ben3d-preview.html in a browser. It has a button for every pose (rope climbing, hanging, sliding, umbrella floating, peeking, walking, water and sip, stretch, watch, checklist, thumbs up, startle, sit, yawn, sleepy, kick, read, jumping jacks, dance, paper plane, doze, the Christmas poses and the rest), a button that puts the Christmas outfit on and off, and you can drag to turn him around. The entrances, exits and activities themselves (with the rope, ball and plane) only play in the pet window.
+Open http://127.0.0.1:47821/pet/ben3d-preview.html in a browser. It has a button for every pose (rope climbing, hanging, sliding, umbrella floating, peeking, walking, water and sip, stretch, watch, checklist, thumbs up, startle, sit, yawn, sleepy, kick, read, jumping jacks, dance, paper plane, doze, the New Year, Pongal and Christmas poses and the rest), a list to change his outfit, and you can drag to turn him around. The entrances, exits and activities themselves (with the rope, ball and plane) only play in the pet window.
 
 ### How the wake word works
 
@@ -369,7 +399,7 @@ as the full Ben, so new animations reach both.
 
 **Building the installer:** `cd client`, `npm install`, `npm run dist:lite`. It appears as `client/dist/Ben-Setup-<version>.exe`
 (about 95 MB). Raise `version` in `client/package.json` for each new one; installing it over an older version keeps the settings.
-`npm run lite` starts the app without installing it, and `npm run test:lite` checks the reminder timing.
+`npm run lite` starts the app without installing it, and `npm run test:lite` checks the reminder timing and the dates of the seasonal themes. `npm run try` opens a window with a button for every animation, whatever the date, and Keep or Remove next to each; the choices are saved in `client/out/try/choices.json`.
 
 **Installing it:** see [Install Ben-lite on Windows](#install-ben-lite-on-windows).
 
@@ -387,7 +417,7 @@ reminder that had to wait appears once afterwards.
 | Say hi | Click him, or the tray icon: he waves. |
 | Hide him, or bring him back | Ctrl+Alt+X or tray menu → Hide Ben. He stays hidden, without reminders, until you bring him back; starting Ben again does that too. |
 | Pause reminders | Tray menu → Pause reminders. It ends by itself after three hours. |
-| Change anything else | The tray menu: how often each reminder comes, quiet hours, holding reminders during calls, Stay on screen, each animation, the Christmas theme, Start with Windows. |
+| Change anything else | The tray menu: how often each reminder comes, quiet hours, holding reminders during calls, Stay on screen, each animation, the seasonal theme, Start with Windows. |
 
 - **Use graphics card** (tray menu, off at first): Ben takes far less processor time with it on. Standing still he used about
   47% of one processor core without it and 1 to 5% with it on the laptop it was measured on. On some PCs he can become invisible after

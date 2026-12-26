@@ -52,9 +52,21 @@ const ANIMATIONS = {
   rope: 'Rope climbing', ball: 'Beach ball', read: 'Reading a book', exercise: 'Jumping jacks and dance',
   plane: 'Paper plane', doze: 'Dozing at night', abseil: 'Abseil entrance', climbout: 'Climb-out exit', catch: 'Rope catch',
 };
-const CHRISTMAS_ANIMATIONS = {
-  outfit: 'Christmas outfit', snowman: 'Building a snowman', snowball: 'Snowball fight', cocoa: 'Hot cocoa', sled: 'Sledding',
-  skate: 'Ice skating', sleigh: 'Sleigh entrance', snowexit: 'Snow dive and sled exits', snowland: 'Powder snow landing',
+// The same for each season's theme, by its name in seasons.js.
+const SEASON_ANIMATIONS = {
+  newyear: ['New Year (1 to 10 January)', {
+    nyoutfit: 'Party hat and headband', confetti: 'Confetti for the new year', fitness: 'Getting fit',
+    smoothie: 'Green smoothie', balloons: 'Balloon entrance',
+  }],
+  kites: ['Kites and Pongal (11 to 31 January)', {
+    shawl: 'Shoulder cloth and garland', coffee: 'Filter coffee', pot: 'Pongal pot (until 22 January)',
+    cow: 'The cow and the sugarcane (until 22 January)', tricolour: 'Republic Day paper planes (25 and 26 January)',
+    kiteride: 'Kite entrance', cart: 'Bullock cart exit',
+  }],
+  christmas: ['Christmas (December)', {
+    outfit: 'Christmas outfit', snowman: 'Building a snowman', snowball: 'Snowball fight', cocoa: 'Hot cocoa', sled: 'Sledding',
+    skate: 'Ice skating', sleigh: 'Sleigh entrance', snowexit: 'Snow dive and sled exits', snowland: 'Powder snow landing',
+  }],
 };
 
 let win = null, tray = null;
@@ -110,7 +122,7 @@ function setAnimation(name, on) {
   change('animationsOff', settings.animationsOff.filter((n) => n !== name).concat(on ? [] : name));
   sendAnimations();
 }
-const sendAnimations = () => message({ type: 'animations', off: settings.animationsOff, christmas: settings.christmas });
+const sendAnimations = () => message({ type: 'animations', off: settings.animationsOff, season: settings.season });
 
 function setHidden(on) {
   hidden = on;
@@ -182,10 +194,13 @@ function buildMenu() {
     { type: 'separator' },
     tick('Stay on screen', settings.stay, (on) => { change('stay', on); message({ type: 'stay', on }); }),
     { label: 'Animations', submenu: switches(ANIMATIONS) },
-    { label: 'Christmas', submenu: [
-      ...choice([['auto', 'In December'], ['on', 'All year'], ['off', 'Never']], settings.christmas, (mode) => { change('christmas', mode); sendAnimations(); }),
+    { label: 'Seasonal theme', submenu: [
+      ...choice([['auto', 'By the calendar'], ['newyear', 'New Year, whatever the date'], ['kites', 'Kites and Pongal, whatever the date'],
+        ['christmas', 'Christmas, whatever the date'], ['off', 'Never']],
+        settings.season, (season) => { change('season', season); sendAnimations(); }),
       { type: 'separator' },
-      ...switches(CHRISTMAS_ANIMATIONS),
+      ...switches({ surprise: 'A special scene each day in January' }),
+      ...Object.values(SEASON_ANIMATIONS).map(([label, names]) => ({ label, submenu: switches(names) })),
     ] },
     { type: 'separator' },
     tick('Use graphics card  (less work for the processor; restarts Ben)', settings.graphicsCard, setGraphicsCard),
@@ -219,7 +234,7 @@ else app.whenReady().then(() => {
   // The page is up, or was loaded again after sleep: the "hello" the server would send.
   ipcMain.on('pet:connect', () => {
     connected = true;
-    message({ type: 'hello', voice: true, stay: settings.stay, hidden, animations_off: settings.animationsOff, christmas: settings.christmas });
+    message({ type: 'hello', voice: true, stay: settings.stay, hidden, animations_off: settings.animationsOff, season: settings.season });
   });
   ipcMain.on('pet:to-app', (_e, m) => { if (m && m.type === 'drink') reminders.restart('water', Date.now()); });
 

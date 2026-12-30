@@ -67,6 +67,7 @@ DEFAULTS = {
     "anim_tricolour_enabled": "on",
     "anim_kiteride_enabled": "on",
     "anim_cart_enabled": "on",
+    "anim_kiteflying_enabled": "on",
 }
 SEASON_MODES = ("auto", "off", "christmas", "newyear", "kites")
 # Before there was more than one season the setting was christmas_theme: a choice made then still counts.
@@ -145,6 +146,7 @@ DESCRIPTIONS = {
     "anim_tricolour_enabled": "Republic Day animation (25 and 26 January): three paper planes with coloured trails, on or off",
     "anim_kiteride_enabled": "Kites and Pongal entrance: gliding in under a big kite, on or off",
     "anim_cart_enabled": "Kites and Pongal exit: riding off on a bullock cart, on or off",
+    "anim_kiteflying_enabled": "Kite animation (10 to 20 January): flying a kite high above the taskbar, on or off",
 }
 
 

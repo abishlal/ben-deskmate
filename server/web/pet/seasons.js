@@ -46,6 +46,14 @@
     return kind === 'planes' && !republicDay(at) ? { kind: 'coffee' } : { kind, ending };
   }
 
-  const api = { SEASONS, current, storyDay, resolution, newYearOutfit, newYear, pongal, republicDay, scene };
+  /** Flying a kite over the taskbar: 10 to 20 January (the 10th is still New Year), or any day the kite weeks are
+   *  switched on by hand, except 21 to 31 January. */
+  function kiteFlying(mode = 'auto', at = new Date()) {
+    const now = current(mode, at), inJanuary = at.getMonth() === 0;
+    if (now === 'newyear') return inJanuary && at.getDate() === 10;
+    return now === 'kites' && !(inJanuary && at.getDate() > 20);
+  }
+
+  const api = { SEASONS, current, kiteFlying, storyDay, resolution, newYearOutfit, newYear, pongal, republicDay, scene };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.seasons = api;
 })(globalThis);

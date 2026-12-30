@@ -161,7 +161,7 @@ async def main_check() -> None:
                                                         "climbout", "catch", "callrope", "outfit", "snowman", "snowball", "cocoa",
                                                         "sled", "skate", "sleigh", "snowexit", "snowland", "nyoutfit", "confetti", "fitness",
                                                         "smoothie", "balloons", "surprise", "shawl", "coffee",
-                                                        "pot", "cow", "tricolour", "kiteride", "cart"})
+                                                        "pot", "cow", "tricolour", "kiteride", "cart", "kiteflying"})
     # --- the seasonal theme: by the calendar, never, or one season (the dates are checked in client/lite/seasons.test.js)
     check("season auto by default", prefs.get("season_theme") == "auto")
     for old, new in (("on", "christmas"), ("off", "off"), ("auto", "auto")):

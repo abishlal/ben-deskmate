@@ -79,7 +79,7 @@
     'jacks', 'dance', 'plane', 'scoop', 'push', 'pat', 'lift', 'carrot', 'tophat', 'throw', 'splat', 'shake', 'laugh', 'cocoa',
     'sled', 'slip', 'skate', 'spin', 'dive', 'popper', 'resolve', 'crossoff', 'curl', 'flex', 'skiprope', 'tangled', 'tree', 'topple',
     'snack', 'smoothie', 'light', 'sooty', 'cheer', 'tug', 'dangle', 'sad', 'coffee', 'stir', 'eat',
-    'canestick', 'caneface', 'stroke', 'salute', 'ride']);
+    'canestick', 'caneface', 'stroke', 'salute', 'ride', 'kitefly']);
   // Things he does on his own while he stays on screen (besides wandering, sitting, coding and yawning).
   const ACTIVITIES = new Set(['ropeplay', 'ball', 'read', 'jacks', 'dance', 'plane', 'doze']);
   const HANDS_UP = 100;  // px from his feet up to his hands when they are above his head (hanging from a rope)
@@ -117,6 +117,7 @@
     greet: 'newyear', fitness: 'newyear', smoothie: 'newyear',
     coffee: 'kites', pot: 'kites', cow: 'kites', planes: 'kites' };
   for (const k of Object.keys(SEASON_ACTS)) ACTIVITIES.add(k);
+  ACTIVITIES.add('kiteflying');   // not in SEASON_ACTS: its dates (seasons.kiteFlying) start in New Year
   ANIM_FOR.greet = 'confetti'; ANIM_FOR.planes = 'tricolour';
   const xmas = () => season() === 'christmas';
   const xmasOn = (name) => xmas() && fancy() && animOn(name);
@@ -641,6 +642,7 @@
       options.push(...(late ? [['coffee', 18 * can]]
         : [['coffee', 12 * can], ['pot', 14 * can * pongal], ['cow', 13 * can * pongal], ['planes', seasons.republicDay() ? 14 * can : 0]]));
     }
+    if (!late && seasons.kiteFlying(seasonMode)) options.push(['kiteflying', 12 * can]);
     for (const o of options) if (ACTIVITIES.has(o[0]) && !animOn(o[0])) o[1] = 0;   // switched off on the settings page
     let choice = 'idle';
     for (let tries = 0; tries < 3; tries++) {   // not the same activity twice in a row
@@ -674,7 +676,7 @@
       activity.fx = true;
       for (const span of fx.children) span.textContent = kind === 'doze' ? 'z' : '♪';
     }
-    if (kind === 'ropeplay') setLift(true);
+    if (kind === 'ropeplay' || kind === 'kiteflying') setLift(true);   // room above the strip
     if (kind === 'greet') outfitAt = 0;   // the party hat, at once
     setAnim('idle');
     paint();
@@ -734,7 +736,7 @@
         stepNewYear(a, now, dt, s, to);
         if (activity === a) place();
         return;
-      case 'pot': case 'cow': case 'planes':
+      case 'pot': case 'cow': case 'planes': case 'kiteflying':
         stepJanuary(a, now, dt, s, to);
         if (activity === a) place();
         return;
@@ -1114,6 +1116,17 @@
         } else if (a.phase === 'fell') { const off = isHidden(cow) || leaves(); if (s > 1.9) a.state = 'laugh'; if (off && s > 3.2) endActivity(now); }
         return;
       }
+      case 'kiteflying':   // 10 to 20 January: a kite high above the taskbar, then he reels it in
+        if (a.phase === 'start') {
+          face(a.dir); sky.open(cx + a.dir * 170, 760);
+          a.k = sky.kite({ design: Math.floor(Math.random() * sky.DESIGNS), size: 1.2 });
+          to('fly', 'kitefly'); sky.hold(a.k, handAt('right'), 0, a.dir);
+        } else if (a.phase === 'fly') {
+          sky.hold(a.k, handAt('right'), s, a.dir);
+          once('q1', s > 3, () => quip(pick(['Look at it go!', 'Higher, higher!', 'Perfect wind today.']), 2400));
+          if (s > 9) { a.k.fading = true; to('end', 'happy'); quip(pick(['Got it back.', 'Not a single tangle.', 'Same time tomorrow?']), 2000); }
+        } else if (s > 1.6) endActivity(now);
+        return;
       case 'planes':   // 25 and 26 January: three paper planes in three colours fly a loop over the taskbar
         a.state = a.phase === 'start' || a.phase === 'throw' ? 'plane' : a.state;
         if (a.phase === 'start') { face(a.dir); to('throw', 'plane'); }
@@ -1175,6 +1188,7 @@
     if (a.special && finished) store.set('surprise', today());   // (cut short, it comes again)
     if (SEASON_ACTS[a.kind] === 'newyear') dropEl(partyEl.mat);
     if (SEASON_ACTS[a.kind] === 'kites') { dropEl(partyEl.pot); dropEl(partyEl.cow); sky.fade(); }
+    if (a.kind === 'kiteflying') sky.fade();
     if (SEASON_ACTS[a.kind] !== 'christmas') return;
     dropEl(snowEl.ice); dropEl(snowEl.sled);
     if (a.b) snow.drop(a.b);
@@ -1817,7 +1831,7 @@
     if (typeof theme === 'string') seasonMode = theme;
     outfitAt = 0;
     const of = activity && SEASON_ACTS[activity.kind];
-    if (activity && !activity.caught && (!animOn(activity.kind) || (of && of !== season()))) stopActivity(performance.now());
+    if (activity && !activity.caught && (!animOn(activity.kind) || (of && of !== season()) || (activity.kind === 'kiteflying' && !seasons.kiteFlying(seasonMode)))) stopActivity(performance.now());
     if (snowman && (!xmas() || !animOn('snowman'))) { snowman = null; snow.man = null; snow.melt(2); }
     if (spareRope && !animOn('catch')) spareRope.noCatch = true;
   }

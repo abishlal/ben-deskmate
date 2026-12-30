@@ -1,4 +1,4 @@
-/* What flies in January (pet.js): the big kite Ben comes in on, and the paper planes with their coloured trails.
+/* What flies in January (pet.js): the big kite Ben comes in on, the one he flies, and the paper planes with their trails.
  * Drawn on one canvas in front of him. Coordinates are px across the stage (x) and px up from the floor (y).
  * The canvas covers only the strip that is needed, only the part that was drawn on is wiped, and it draws at most
  * 30 times a second: he often runs without a graphics card, where every pixel costs processor time. */
@@ -46,6 +46,16 @@
     const k = { kind: 'kite', x: 0, y: 0, a: 0, design: 0, size: 1, alpha: 1, hand: null, sag: 26, ...options };
     all.push(k);
     return k;
+  }
+  /** The kite he flies, t seconds into the flight: it climbs from his hand, sways high above it (towards dir), and is
+   *  reeled in from 7 to 9 seconds. */
+  function hold(k, hand, t, dir) {
+    const p = Math.max(0, Math.min(1, t / 2.2, (9 - t) / 2)), up = p * p * (3 - 2 * p);
+    const high = Math.max(0, Math.min(430, H - hand.y - 70));   // as high as there is room for
+    k.hand = hand; k.sag = 6 + 30 * up;
+    k.x = hand.x + dir * (40 + 130 * up) + Math.sin(t * 1.7) * 34 * up;
+    k.y = hand.y + 115 + (high - 115) * up + Math.sin(t * 2.9) * 10 * up;
+    k.a = dir * 0.12 + Math.sin(t * 1.7 + 0.6) * 0.2;
   }
   const drop = (o) => { const i = all.indexOf(o); if (i >= 0) all.splice(i, 1); };
   /** Everything fades away (what he was doing was cut short). */
@@ -146,5 +156,5 @@
   /** Everything gone at once. */
   function clear() { all.length = 0; if (dirty) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.width, el.height); dirty = null; } }
 
-  window.sky = { open, kite, fade, flypast, draw, clear, busy: () => all.length > 0, count: () => all.length, DESIGNS: DESIGNS.length };
+  window.sky = { open, kite, hold, fade, flypast, draw, clear, busy: () => all.length > 0, count: () => all.length, DESIGNS: DESIGNS.length };
 })();

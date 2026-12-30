@@ -12,6 +12,7 @@ module.exports = [
     ['tricolour', 'Republic Day paper planes', '25 and 26 January.', [['Play', { scene: 'planes', at: DAY(26) }]]],
     ['kiteride', 'Kite entrance', 'When he comes with your briefing.', [['Play', { arrive: 'kiteride' }]]],
     ['cart', 'Bullock cart exit', 'Now and then when he leaves.', [['Play', { leave: 'cart' }]]],
+    ['kiteflying', 'Kite flying', '10 to 20 January.', [['Play', { scene: 'kiteflying' }]]],
   ] },
   { title: 'New Year', when: '1 to 10 January', season: 'newyear', isNew: true, day: DAY(5), items: [
     ['nyoutfit', 'Party hat and headband', 'The hat on 1 to 3 January, then the headband.', [['Party hat', { show: 'wave', at: DAY(2) }], ['Headband', { show: 'wave' }]]],

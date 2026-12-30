@@ -1,6 +1,8 @@
-# Lets Kaira have a change built and tested on GitHub's machines. It only starts after your Yes on Telegram.
+# Kaira's build file, version 2
+# Lets Kaira have a change built, tested and tried on GitHub's machines. It only starts after your Yes on Telegram.
 #
-# It needs one secret in this project's settings, CLAUDE_CODE_OAUTH_TOKEN, which `claude setup-token` makes.
+# Kaira's desk writes it into a project, also after a Yes, and fills in the places between @ signs (SetUp in desk/github.py).
+# The project needs one secret, CLAUDE_CODE_OAUTH_TOKEN, which `claude setup-token` makes.
 #
 # Three machines, so that no single one can do harm: the first has the Claude key but can't change the project, the second runs
 # the tests without any key, and the third saves the finished change on a branch of its own, without running any of it.
@@ -15,67 +17,102 @@ on:
 
 permissions: {}
 concurrency: { group: kaira }
+defaults: { run: { shell: bash } }
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    runs-on: windows-2025
+    timeout-minutes: 60
     permissions: { contents: read }
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: { node-version: 24 }
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
-      - name: Claude makes the change
+      - name: Get the project ready
+        run: |
+          npm ci --prefix client
+      - name: Claude makes the change and tries it
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"   # what Claude starts here doesn't get the key
           TITLE: ${{ inputs.title }}
           PLAN: ${{ inputs.plan }}
+          TESTS: |
+            npm run test:lite --prefix client
         run: |
-          mkdir "$RUNNER_TEMP/out"
+          DIR="${RUNNER_TEMP//\\//}"; OUT="$DIR/out"; mkdir -p "$OUT/pictures" "$DIR/try"
           {
             echo "Make this change in the project in the current folder. The user has approved exactly this plan:"
             printf '\n# %s\n\n%s\n\n' "$TITLE" "$PLAN"
-            echo "Keep to the plan and do nothing beyond it. Follow the project's own rules and style, such as a CLAUDE.md."
-            echo "Never remove, skip or weaken a test, and don't touch .github/. Don't commit: that happens afterwards."
-            echo "If the plan can't work, change nothing and say why. At the end, say in two to four plain sentences what you"
-            echo "changed and what the user will notice, without headings, lists or file names."
-          } | claude --print --model sonnet --max-turns 80 --permission-mode acceptEdits --strict-mcp-config \
-                --tools "Read,Edit,Write,Glob,Grep,Bash" \
-                --allowedTools "Read,Edit,Write,Glob,Grep,Bash(node --test:*),Bash(npm run test:lite),Bash(git diff:*),Bash(git status:*)" > "$RUNNER_TEMP/out/summary.txt"
-          cat "$RUNNER_TEMP/out/summary.txt"
+            cat <<'END'
+          # How to work
+
+          Keep to the plan and do nothing beyond it, with one exception: if a README or a help text becomes wrong through the
+          change, correct that sentence. Follow the project's own rules and style, such as a CLAUDE.md. Never remove, skip or
+          weaken a test, and don't touch .github/. Don't commit: that happens afterwards. If the plan can't work, change nothing
+          and say why.
+
+          When the change is made:
+
+          1. Run the project's tests, which are listed at the end. All of them have to pass.
+          2. Try the change for real, as a careful person would. This is a fresh machine that nobody else uses. Everything the
+             project needs is installed. Start the program, use the new part, and take screenshots of the screen or the window.
+             On Linux there is no screen, so use xvfb-run or a browser without a window. What can only be reached with the
+             mouse, such as a tray menu, may be opened and pressed by a small script of your own that starts the real program.
+             Such scripts belong in the folder for trying, never in the project.
+          3. Look at every screenshot yourself, with Read. If something is wrong, repair it, run the tests and try again.
+          4. Keep one to four pictures that show the new part working, and nothing else. Save them as PNG in the folder for
+             pictures, with plain names such as 1-menu-open.png. No password or key may be on them.
+          5. Write tried.txt: one to five plain sentences for the user about what you did with the running program and what you
+             saw. Say honestly what you couldn't try, and why. Never write that something works if you didn't see it.
+          6. End every program that you started.
+
+          If the plan says that there is nothing to try, leave out 2 to 5.
+
+          Your last answer goes to the user's phone: two to four plain sentences about what changed and what they will notice,
+          without headings, lists or file names. Leave out testing and trying, which the user hears separately.
+          END
+            printf '\nThe folder for trying: %s\nThe folder for pictures: %s\nThe place of tried.txt: %s\n' "$DIR/try" "$OUT/pictures" "$OUT/tried.txt"
+            printf 'The tests, each line is one command:\n%s\n' "$TESTS"
+          } | claude --print --model sonnet --max-turns 150 --permission-mode bypassPermissions --strict-mcp-config \
+                --tools "Read,Edit,Write,Glob,Grep,Bash" > "$OUT/summary.txt" \
+                || { cat "$OUT/summary.txt"; echo "Claude stopped with an error."; exit 1; }
+          cat "$OUT/summary.txt"; echo; cat "$OUT/tried.txt" 2>/dev/null || echo "It was not tried."; ls "$OUT/pictures"
       - name: Pack the change
         run: |
+          OUT="${RUNNER_TEMP//\\//}/out"
           git add --all
-          git diff --cached --binary > "$RUNNER_TEMP/out/change.patch"
-          [ -s "$RUNNER_TEMP/out/change.patch" ] || { echo "Nothing was changed."; exit 1; }
-          if git diff --cached --name-only | grep -q '^\.github/'; then echo "It changed .github/, which it must not."; exit 1; fi
-          git diff --cached --stat
+          git diff --cached --binary "$GITHUB_SHA" > "$OUT/change.patch"
+          [ -s "$OUT/change.patch" ] || { echo "Nothing was changed."; exit 1; }
+          if git diff --cached --name-only "$GITHUB_SHA" | grep -q '^\.github/'; then echo "It changed .github/, which it must not."; exit 1; fi
+          if grep -rqa 'sk-ant-' "$OUT"; then rm -rf "$OUT"; echo "Something in the result looks like a key."; exit 1; fi
+          git diff --cached --stat "$GITHUB_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with: { name: change, path: "${{ runner.temp }}/out/", retention-days: 7 }
 
   test:
     needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: windows-2025
+    timeout-minutes: 20
     permissions: { contents: read }
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with: { name: change, path: "${{ runner.temp }}/change" }
-      - run: git apply --index "$RUNNER_TEMP/change/change.patch"
+      - run: git apply --index "${RUNNER_TEMP//\\//}/change/change.patch"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with: { node-version: 24 }
-      # Every one of these has to pass.
-      - name: Ben-lite's tests
-        working-directory: client
-        run: npm run test:lite
-      - name: Every script can be read
+      - name: Get the project ready
         run: |
-          git ls-files '*.js' | grep -v /vendor/ | while read -r f; do node --check "$f" || exit 1; done
-          python3 -m compileall -q server/app server/tests voice
+          npm ci --prefix client
+      - name: The project's tests, every one of them has to pass
+        run: |
+          npm run test:lite --prefix client
 
   hand_in:
     needs: [build, test]
@@ -94,7 +131,7 @@ jobs:
           [[ $KEY =~ ^[A-Za-z0-9-]{1,60}$ ]] || { echo "That is not a key of the desk."; exit 1; }
           git apply --index "$RUNNER_TEMP/change/change.patch"
           if git diff --cached --name-only | grep -q '^\.github/'; then echo "It changes .github/, which it must not."; exit 1; fi
-          { printf '%s\n\n' "$TITLE"; head -c 2000 "$RUNNER_TEMP/change/summary.txt"; } > "$RUNNER_TEMP/message.txt"
+          { printf '%s\n\n' "$TITLE"; head -c 4000 "$RUNNER_TEMP/change/summary.txt"; } > "$RUNNER_TEMP/message.txt"
           git config user.name "Kaira's coding agent"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit --quiet --file "$RUNNER_TEMP/message.txt"

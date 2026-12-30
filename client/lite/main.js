@@ -7,7 +7,7 @@ const { pathToFileURL } = require('url');
 const petWindow = require('../window.js');
 const { logLine, send, sendDisplays } = petWindow;
 const { micInUse } = require('../calls.js');
-const { createReminders } = require('./reminders.js');
+const { createReminders, PAUSE_CHOICES } = require('./reminders.js');
 const { loadSettings, saveSettings } = require('./settings.js');
 
 // Also the name of the "Start with Windows" entry, which the uninstaller removes (installer.nsh).
@@ -30,7 +30,6 @@ if (!settings.graphicsCard) app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('no-proxy-server');
 
 const HIDE_HOTKEY = 'Control+Alt+X';
-const PAUSE_MAX_MS = 3 * 3600 * 1000;   // a pause ends by itself after this long
 const AWAY_S = 120;                     // no keyboard or mouse for this long: nobody is there to see a reminder
 const GLASS_MS = 120000;                // how long he holds out the water
 
@@ -89,7 +88,7 @@ let askingCalls = false;
 function checkReminders() {
   const now = Date.now(), idle = powerMonitor.getSystemIdleTime();
   reminders.tick(now, idle);
-  if (pausedUntil && now >= pausedUntil) setPaused(false);
+  if (pausedUntil && now >= pausedUntil) setPaused(0);
   if (idle >= AWAY_S || powerMonitor.getSystemIdleState(AWAY_S) === 'locked') return;
   const kind = reminders.due(now, settings);
   if (!kind || askingCalls || !canRemind()) return;
@@ -129,8 +128,8 @@ function setHidden(on) {
   send('hidden', on);
   showState();
 }
-function setPaused(on) {
-  pausedUntil = on ? Date.now() + PAUSE_MAX_MS : 0;
+function setPaused(ms) {
+  pausedUntil = ms ? Date.now() + ms : 0;
   showState();
 }
 /** Clicked in the tray, or started a second time: bring him back if he is hidden, otherwise he waves. */
@@ -181,7 +180,10 @@ function buildMenu() {
 
   tray.setContextMenu(Menu.buildFromTemplate([
     tick(`Hide Ben  (${hotkeyOk ? 'Ctrl + Alt + X' : 'shortcut taken by another app'})`, hidden, setHidden),
-    tick(pausedUntil ? `Pause reminders  (until ${clock(pausedUntil)})` : 'Pause reminders', !!pausedUntil, setPaused),
+    { label: pausedUntil ? `Pause reminders  (until ${clock(pausedUntil)})` : 'Pause reminders', submenu: [
+      ...(pausedUntil ? [{ label: 'Resume reminders', click: () => setPaused(0) }, { type: 'separator' }] : []),
+      ...PAUSE_CHOICES.map(([ms, label]) => ({ label, click: () => setPaused(ms) })),
+    ] },
     { type: 'separator' },
     { label: 'Water reminder', submenu: every('water') },
     { label: 'Stretch reminder', submenu: every('stretch') },

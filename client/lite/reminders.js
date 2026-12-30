@@ -5,6 +5,8 @@
 const MINUTE = 60000;
 const BREAK_MS = 5 * MINUTE;    // away this long counts as a break: continuous use starts again
 const APART_MS = 10 * MINUTE;   // the two reminders are never closer together than this
+// How long reminders can be paused from the tray: [ms, label].
+const PAUSE_CHOICES = [[30 * MINUTE, '30 minutes'], [60 * MINUTE, '1 hour'], [120 * MINUTE, '2 hours'], [180 * MINUTE, '3 hours']];
 
 /** Whether the time of day is inside the quiet hours ("22:00" to "08:00" runs past midnight). */
 function inQuietHours(at, start, end) {
@@ -57,4 +59,4 @@ function createReminders(now) {
   };
 }
 
-module.exports = { createReminders, inQuietHours };
+module.exports = { createReminders, inQuietHours, PAUSE_CHOICES };

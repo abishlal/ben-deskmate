@@ -178,7 +178,7 @@ He dresses up for the season and gets things to do that belong to it: Christmas 
 
 **Kites and Pongal (11 to 31 January)**
 
-The kite he comes in on, the one he flies and the paper planes are drawn by `server/web/pet/sky.js`.
+The kite he comes in on and the paper planes are drawn by `server/web/pet/sky.js`.
 
 | What | When |
 |---|---|
@@ -189,7 +189,6 @@ The kite he comes in on, the one he flies and the paper planes are drawn by `ser
 | Republic Day paper planes | Stay on screen, daytime, 25 and 26 January: throws three paper planes that loop the loop with saffron, white and green trails, and salutes. |
 | Kite entrance | The morning briefing and meeting follow-ups (and now and then another message): he glides in hanging from a big kite. This replaces the red umbrella. |
 | Bullock cart exit | Now and then when he leaves: a bullock cart comes along, he hops on the back and waves until he is off the screen. |
-| Kite flying | Stay on screen, daytime, 10 to 20 January (the 10th too, though New Year is still on): flies a kite high above the taskbar, then reels it in. |
 
 **Christmas (December)**
 

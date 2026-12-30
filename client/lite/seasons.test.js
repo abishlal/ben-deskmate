@@ -28,13 +28,6 @@ test('a season can be shown whatever the date, or never', () => {
   assert.strictEqual(seasons.current('toString', day(2026, 12, 24)), null);
 });
 
-test('kite flying from 10 to 20 January', () => {
-  const flying = [[day(2027, 1, 9, 23, 59), false], [day(2027, 1, 10, 0, 0), true], [day(2027, 1, 20, 23, 59), true], [day(2027, 1, 21, 0, 0), false]];
-  for (const [at, want] of flying) assert.strictEqual(seasons.kiteFlying('auto', at), want, at.toString());
-  assert.strictEqual(seasons.kiteFlying('kites', day(2027, 7, 1)), true);
-  assert.strictEqual(seasons.kiteFlying('off', day(2027, 1, 14)), false);
-});
-
 test('no two seasons share a day', () => {
   for (let at = day(2028, 1, 1); at.getFullYear() === 2028; at.setDate(at.getDate() + 1)) {
     const today = (at.getMonth() + 1) * 100 + at.getDate();
@@ -75,7 +68,7 @@ test('a special scene for each day of the kite weeks', () => {
 
 test('the switches in the tray menu are the ones the pet page asks for', () => {
   const main = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8'), page = fs.readFileSync(path.join(__dirname, '../../server/web/pet/pet.js'), 'utf8');
-  for (const name of ['surprise', 'shawl', 'coffee', 'pot', 'cow', 'tricolour', 'kiteride', 'cart', 'kiteflying']) {
+  for (const name of ['surprise', 'shawl', 'coffee', 'pot', 'cow', 'tricolour', 'kiteride', 'cart']) {
     assert.match(main, new RegExp(`\\b${name}: '`), name);
     assert.ok(page.includes(`'${name}'`) || page.includes(` ${name}: 'kites'`), name);
   }

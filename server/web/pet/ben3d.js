@@ -1189,12 +1189,6 @@ export function createBen(canvas, { orbit = false, zoom = 1, lite = false, fps =
         target.lLegX = Math.sin(t / 130) * 0.6; target.rLegX = -Math.sin(t / 130) * 0.6; target.bodyRotZ = Math.sin(t / 420) * 0.1;
         target.eyesOpen = 1.25; target.browY = 0.07; target.mouthOpen = 0.45; target.headX = 0.14; target.headY = Math.sin(t / 500) * 0.3;
         break;
-      case 'kitefly':  // one arm up with the kite string, the other tugging at it, watching the kite
-        target.rUpperZ = 2.5 + Math.sin(t / 340) * 0.12; target.rElbowZ = -0.1;
-        target.lUpperX = -0.9 + Math.sin(t / 340) * 0.25; target.lUpperZ = 0.3; target.lElbowX = -0.9;
-        target.headX = -0.3; target.headY = facing * 0.3; target.bodyRotZ = -facing * 0.05;
-        target.eyesOpen = 1.15; target.browY = 0.05; target.mouthOpen = 0.25;
-        break;
       case 'sad':      // there it goes: he reaches after it, then his shoulders drop
         if (s < 1.1) { target[facing > 0 ? 'rUpperZ' : 'lUpperZ'] = facing * 2.3; target.headX = -0.35; target.eyesOpen = 1.25; target.browY = 0.07; target.mouthOpen = 0.5; target.bodyRotZ = -facing * 0.08; }
         else { target.headX = 0.3; target.headZ = 0.08; target.bodyY = -0.07; target.lUpperX = target.rUpperX = -0.12; target.lUpperZ = -0.02; target.rUpperZ = 0.02; target.eyesOpen = 0.45; target.browY = -0.03; }

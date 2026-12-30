@@ -13,6 +13,11 @@ function inQuietHours(at, start, end) {
   return from <= until ? now >= from && now < until : now >= from || now < until;
 }
 
+/** When a pause chosen in the tray ends; 0 (not paused) for anything but the four choices. */
+function pauseEnd(now, minutes) {
+  return [30, 60, 120, 180].includes(minutes) ? now + minutes * MINUTE : 0;
+}
+
 function createReminders(now) {
   let lastTick = now;
   let waterFrom = now;            // the last drink or water reminder
@@ -57,4 +62,4 @@ function createReminders(now) {
   };
 }
 
-module.exports = { createReminders, inQuietHours };
+module.exports = { createReminders, inQuietHours, pauseEnd };

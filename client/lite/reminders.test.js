@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createReminders, inQuietHours } = require('./reminders.js');
+const { createReminders, inQuietHours, PAUSE_CHOICES } = require('./reminders.js');
 const { loadSettings, saveSettings, DEFAULTS } = require('./settings.js');
 
 const MINUTE = 60000;
@@ -75,6 +75,11 @@ test('the clock set back does not silence him for hours', () => {
   const reminders = createReminders(at(15));
   run(at(15), at(15, 30), {}, { reminders });
   assert.deepStrictEqual(run(at(9), at(10, 15), {}, { reminders }), ['stretch 60', 'water 70']);
+});
+
+test('a pause can be 30 minutes, 1, 2 or 3 hours', () => {
+  assert.deepStrictEqual(PAUSE_CHOICES.map(([minutes]) => minutes), [30, 60, 120, 180]);
+  for (const [, label] of PAUSE_CHOICES) assert.ok(typeof label === 'string' && label.length > 0);
 });
 
 test('settings: saved, read back, and repaired', () => {

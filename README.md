@@ -416,7 +416,7 @@ reminder that had to wait appears once afterwards.
 |---|---|
 | Say hi | Click him, or the tray icon: he waves. |
 | Hide him, or bring him back | Ctrl+Alt+X or tray menu → Hide Ben. He stays hidden, without reminders, until you bring him back; starting Ben again does that too. |
-| Pause reminders | Tray menu → Pause reminders. It ends by itself after three hours. |
+| Pause reminders | Tray menu → Pause reminders, then choose 30 minutes, 1 hour, 2 hours or 3 hours. It ends by itself after that time, or at once with Resume reminders. |
 | Change anything else | The tray menu: how often each reminder comes, quiet hours, holding reminders during calls, Stay on screen, each animation, the seasonal theme, Start with Windows. |
 
 - **Use graphics card** (tray menu, off at first): Ben takes far less processor time with it on. Standing still he used about

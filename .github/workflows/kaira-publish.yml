@@ -1,0 +1,173 @@
+# Kaira's publishing file, version 1
+# Lets Kaira publish a new version of this program from GitHub's machines. It only starts after your Yes on Telegram.
+#
+# Kaira's desk writes it into a project, also after a Yes, and fills in the places between @ signs (SetUpPublishing in
+# desk/github.py). The project needs the same secret as for changes, CLAUDE_CODE_OAUTH_TOKEN.
+#
+# Three machines, so that no single one can do harm: the first makes the file that people download, without any key. The second
+# has the Claude key, installs that file and tries it like a user, but can't change it. The third puts it online, exactly as the
+# first one made it and only if both went well. It runs nothing of the project except the commands that raise the version.
+name: Kaira publishes
+run-name: "Kaira: ${{ inputs.title }} (${{ inputs.key }})"
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: The new version, required: true, type: string }
+      tag: { description: Its tag, required: true, type: string }
+      title: { description: Its title, required: true, type: string }
+      text: { description: What people read about it, required: true, type: string }
+      key: { description: The desk's name for this, required: true, type: string }
+
+permissions: {}
+concurrency: { group: kaira }
+defaults: { run: { shell: bash } }
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  make:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions: { contents: read }
+    outputs: { sum: "${{ steps.file.outputs.sum }}" }
+    steps:
+      - run: '[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "That is not a version."; exit 1; }'
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: { node-version: 24 }
+      - name: Raise the version
+        run: |
+          npm version "$VERSION" --prefix client --no-git-tag-version --allow-same-version --ignore-scripts
+          sed -i -E 's/Ben-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe/Ben-Setup-'"$VERSION"'.exe/g' README.md
+      - name: Get the project ready
+        run: |
+          npm ci --prefix client
+      - name: The project's tests, every one of them has to pass
+        run: |
+          npm run test:lite --prefix client
+      - name: Make the file that people download
+        run: |
+          npm run dist:lite --prefix client
+      - name: Take only this one file
+        id: file
+        run: |
+          FILE="client/dist/Ben-Setup-$VERSION.exe"; NEW="${RUNNER_TEMP//\\//}/new"; mkdir -p "$NEW"
+          [ -s "$FILE" ] || { echo "$FILE wasn't made."; exit 1; }
+          cp "$FILE" "$NEW/"
+          echo "sum=$(sha256sum < "$FILE" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          ls -l "$NEW"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with: { name: new, path: "${{ runner.temp }}/new/", retention-days: 1, compression-level: 0, if-no-files-found: error }
+
+  try:
+    needs: make
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: new, path: "${{ runner.temp }}/new" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: { node-version: 24 }
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358
+      - name: On Linux, what Claude needs to keep its key to itself, and a screen to try things on
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Ubuntu forbids bubblewrap its work otherwise
+      - name: Claude installs it and tries it like a user
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # What Claude starts here doesn't get the key. With this, only tools that are named in --allowedTools work.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          TITLE: ${{ inputs.title }}
+          TEXT: ${{ inputs.text }}
+        run: |
+          DIR="${RUNNER_TEMP//\\//}"; OUT="$DIR/out"; mkdir -p "$OUT/pictures" "$DIR/try"
+          {
+            cat <<'END'
+          A new version of a program is about to go online, where people download it. You are the last one who checks it. This is
+          a fresh machine that nobody else uses, like the PC of someone who has just downloaded it.
+
+          1. Install the file as the text below tells people to. If the installer can do it without clicking, use that, such as
+             /S for an NSIS installer.
+          2. Check that the installed program says it is the new version, for example in the details of its file.
+          3. Start it from where it was installed, the way people start it. It has to run for at least a minute without ending
+             or showing an error. Take screenshots of the screen or the window. On Linux there is no screen, so use xvfb-run.
+          4. Use it as far as you can, above all what the text below calls new. What can only be reached with the mouse may be
+             pressed by a small script of your own, in the folder for trying. Don't spend more than about ten minutes on this:
+             the changes themselves were tried before.
+          5. Look at every screenshot yourself, with Read. Keep one to three pictures that show the installed program working,
+             and nothing else. Save them as PNG in the folder for pictures, with plain names such as 1-installed.png. No
+             password or key may be on them.
+          6. End the program, remove it the way people do, and see that it's gone.
+          7. Write tried.txt: one to five plain sentences for the user, who wants to know whether it can go online: what you did
+             with the installed program, and what you saw. Say honestly what you couldn't try, and why. Never write that
+             something works if you didn't see it. No headings, lists or file names.
+          8. Last of all, write verdict.txt with one word. GOOD: it installs, says the new version, starts, keeps running, and
+             nothing in the text turned out to be wrong. BAD: anything else. What you simply couldn't try is no reason for BAD.
+
+          The project's code is in the current folder, only for reading how the program is used. Never start or install the
+          program from there, and change nothing in it. Never change the file that is to go online. You can't repair anything
+          here. If something is wrong, say so and write BAD.
+          END
+            printf '\nThe file: %s\nThe new version: %s\n' "$(ls -d "$DIR"/new/*)" "$VERSION"
+            printf 'The folder for trying: %s\nThe folder for pictures: %s\nThe place of tried.txt and verdict.txt: %s\n' "$DIR/try" "$OUT/pictures" "$OUT"
+            printf '\nWhat people read about it:\n\n# %s\n\n%s\n' "$TITLE" "$TEXT"
+          } | claude --print --model sonnet --max-turns 100 --strict-mcp-config --add-dir "$DIR" \
+                --tools "Read,Edit,Write,Glob,Grep,Bash" --allowedTools "Read,Edit,Write,Glob,Grep,Bash" > "$OUT/summary.txt" \
+                || { cat "$OUT/summary.txt"; echo "Claude stopped with an error."; exit 1; }
+          cat "$OUT/summary.txt"; echo; cat "$OUT/tried.txt" 2>/dev/null || echo "It was not tried."; ls "$OUT/pictures"
+          [ "$(tr -d '[:space:]' < "$OUT/verdict.txt")" = GOOD ] || { echo "Claude doesn't call it good."; exit 1; }
+      - name: No key may be in the result
+        if: ${{ !cancelled() }}
+        run: |
+          OUT="${RUNNER_TEMP//\\//}/out"
+          if grep -rqa 'sk-ant-' "$OUT"; then rm -rf "$OUT"; echo "Something in the result looks like a key."; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}   # if it isn't good, the user still hears why
+        with: { name: tried, path: "${{ runner.temp }}/out/", retention-days: 7 }
+
+  publish:
+    needs: [make, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: new, path: "${{ runner.temp }}/new" }
+      - name: Raise the version
+        run: |
+          npm version "$VERSION" --prefix client --no-git-tag-version --allow-same-version --ignore-scripts
+          sed -i -E 's/Ben-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe/Ben-Setup-'"$VERSION"'.exe/g' README.md
+      - name: Put it online
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          TEXT: ${{ inputs.text }}
+          SUM: ${{ needs.make.outputs.sum }}
+        run: |
+          [[ $TAG =~ ^[A-Za-z0-9._-]{1,80}$ ]] || { echo "That is not a tag."; exit 1; }
+          gh auth setup-git
+          FILE="$(ls -d "$RUNNER_TEMP"/new/*)"
+          [ "$(sha256sum < "$FILE" | cut -d ' ' -f 1)" = "$SUM" ] || { echo "This is not the file that was made."; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then echo "$TAG exists already."; exit 1; fi
+          git add --update
+          if git diff --cached --name-only | grep -q '^\.github/'; then echo "It changes .github/, which it must not."; exit 1; fi
+          git config user.name "Kaira's coding agent"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet || git commit --quiet --message "Version $VERSION" --message "Published by Kaira's coding agent and approved on Telegram."
+          printf '%s\n\nSHA-256: `%s`\n' "$TEXT" "$SUM" > "$RUNNER_TEMP/text.md"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"   # refused if the main version has changed in the meantime
+          gh release create "$TAG" "$FILE" --target "$(git rev-parse HEAD)" --title "$TITLE" --notes-file "$RUNNER_TEMP/text.md" --latest

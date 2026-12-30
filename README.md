@@ -10,7 +10,7 @@ There are two versions:
 
 ## Install Ben-lite on Windows
 
-1. Open the [latest release](https://github.com/abishlal/ben-deskmate/releases/latest) and, under **Assets**, download `Ben-Setup-1.1.0.exe` (the number goes up with each new version).
+1. Open the [latest release](https://github.com/abishlal/ben-deskmate/releases/latest) and, under **Assets**, download `Ben-Setup-1.2.0.exe` (the number goes up with each new version).
    If your browser holds the download back, choose **Keep**.
 2. Open the downloaded file. You don't need administrator rights.
 3. **Windows will show a warning, because the app isn't signed yet.** In the blue "Windows protected your PC" window, click **More info**, then **Run anyway**.

@@ -60,7 +60,7 @@ const SEASON_ANIMATIONS = {
   kites: ['Kites and Pongal (11 to 31 January)', {
     shawl: 'Shoulder cloth and garland', coffee: 'Filter coffee', pot: 'Pongal pot (until 22 January)',
     cow: 'The cow and the sugarcane (until 22 January)', tricolour: 'Republic Day paper planes (25 and 26 January)',
-    kiteride: 'Kite entrance', cart: 'Bullock cart exit',
+    kiteride: 'Kite entrance', cart: 'Bullock cart exit', kiteflying: 'Kite flying (10 to 20 January)',
   }],
   christmas: ['Christmas (December)', {
     outfit: 'Christmas outfit', snowman: 'Building a snowman', snowball: 'Snowball fight', cocoa: 'Hot cocoa', sled: 'Sledding',

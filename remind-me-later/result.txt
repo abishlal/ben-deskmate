@@ -1,0 +1,2 @@
+mouse-click-worked=false
+snooze-logged=True

@@ -10,6 +10,7 @@ public static class Input {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  public static void MoveTo(int x, int y, int w, int h) { mouse_event(0x8001, (uint)(x * 65535 / (w - 1)), (uint)(y * 65535 / (h - 1)), 0, UIntPtr.Zero); }
 }
 '@
 [Input]::SetProcessDPIAware() | Out-Null
@@ -45,9 +46,23 @@ $jiggle = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '
 Add-Type -AssemblyName System.Windows.Forms; while ($true) { [System.Windows.Forms.SendKeys]::SendWait('{F15}'); Start-Sleep 15 }
 '@
 
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep 2
 Start-Process $exe -ArgumentList '--remote-debugging-port=9222'
 Start-Sleep 12
 Shot '1-ben-started'
+
+# A screen recording of the whole flow, from a little before the reminder until after the button is pressed.
+$ff = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
+$rec = $null
+if ($ff) {
+  Start-Sleep 30
+  $psi = New-Object System.Diagnostics.ProcessStartInfo $ff
+  $psi.Arguments = "-y -loglevel error -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -t 60 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart `"$(Join-Path $Out 'flow-raw.mp4')`""
+  $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true
+  $rec = [System.Diagnostics.Process]::Start($psi)
+  "Recording the screen"
+} else { "No ffmpeg on this machine: no video" }
 
 "Waiting for the water reminder"
 $st = $null
@@ -59,8 +74,10 @@ Shot '2-reminder-with-button'
 
 "Pressing the button with the mouse at $($st.x),$($st.y) (scale $($st.scale))"
 $x = [int]($st.x * $st.scale); $y = [int]($st.y * $st.scale)
-[Input]::SetCursorPos($x - 30, $y) | Out-Null; Start-Sleep -Milliseconds 400
-[Input]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 600
+$sb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$sx = $x - 260; $sy = $y + 120
+for ($k = 0; $k -le 20; $k++) { [Input]::MoveTo([int]($sx + ($x - $sx) * $k / 20), [int]($sy + ($y - $sy) * $k / 20), $sb.Width, $sb.Height); Start-Sleep -Milliseconds 40 }
+Start-Sleep -Milliseconds 700
 [Input]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Input]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep 1
 Shot '3-after-pressing'
@@ -72,6 +89,14 @@ if (-not $pressed) {
   $pressed = (Get-Content $log -Raw) -match 'reminder put off 10 minutes: water'
   "mouse-click-worked=false" | Add-Content (Join-Path $Out 'result.txt')
 } else { "mouse-click-worked=true" | Add-Content (Join-Path $Out 'result.txt') }
+Start-Sleep 4
+if ($rec) {
+  $rec.StandardInput.Write('q'); $rec.StandardInput.Close()
+  if (-not $rec.WaitForExit(20000)) { $rec.Kill() }
+  & $ff -y -loglevel error -i (Join-Path $Out 'flow-raw.mp4') -vf "fps=15,scale=960:-2" -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p -movflags +faststart (Join-Path $Out 'remind-me-later-flow.mp4')
+  Remove-Item (Join-Path $Out 'flow-raw.mp4') -ErrorAction SilentlyContinue
+  Get-Item (Join-Path $Out 'remind-me-later-flow.mp4') | ForEach-Object { "Video: $($_.Length) bytes" }
+}
 State | ConvertTo-Json
 "snooze-logged=$pressed" | Add-Content (Join-Path $Out 'result.txt')
 

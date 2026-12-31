@@ -1,0 +1,38 @@
+# Only on the throwaway branch ben-screenshots-tmp: speaks Ben's two lines for the demo video in full Ben's voice
+# (Piper, en_US-ryan-medium, as in voice/Dockerfile on main) and saves the sound files on this branch.
+name: Ben voice lines
+on:
+  push:
+    branches: [ben-screenshots-tmp]
+    paths: [.github/workflows/ben-voice-lines.yml]
+permissions: {}
+jobs:
+  speak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Piper and the Ryan voice
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "piper-tts>=1.3"
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/piper" && python -m piper.download_voices en_US-ryan-medium --data-dir "$RUNNER_TEMP/piper"
+      - name: Speak the lines
+        run: |
+          mkdir -p voice
+          python - <<'PY'
+          import os, wave
+          from piper import PiperVoice
+          v = PiperVoice.load(os.path.join(os.environ['RUNNER_TEMP'], 'piper', 'en_US-ryan-medium.onnx'))
+          for name, text in [('reminder', 'Time for some water. Grab a glass and take a few sips.'),
+                             ('reply', "Sure, I'll remind you in ten.")]:
+              with wave.open(f'voice/{name}.wav', 'wb') as w:
+                  v.synthesize_wav(text, w)
+              print(name, os.path.getsize(f'voice/{name}.wav'))
+          PY
+      - name: Save them on this branch
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice && git commit -qm "Ben's lines in the Ryan voice, run $GITHUB_RUN_ID" && git push origin HEAD:ben-screenshots-tmp

@@ -30,3 +30,27 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
         with: { name: pictures, path: "${{ runner.temp }}/pictures/", retention-days: 7 }
+
+  # Saves the pictures on a throwaway branch of their own, ben-screenshots-tmp, which holds nothing else and is never
+  # merged. A push made with the workflow's own token starts no new run.
+  save_pictures:
+    needs: try
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with: { name: pictures, path: "${{ runner.temp }}/pictures" }
+      - name: Commit the pictures to ben-screenshots-tmp
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin ben-screenshots-tmp; then git switch -q -c pics FETCH_HEAD; else git switch -q --orphan pics; fi
+          git rm -rq --cached . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          mkdir -p remind-me-later
+          cp "$RUNNER_TEMP"/pictures/* remind-me-later/
+          git add remind-me-later
+          git commit -qm "Screenshots of the remind me later try, run $GITHUB_RUN_ID"
+          git push origin pics:refs/heads/ben-screenshots-tmp

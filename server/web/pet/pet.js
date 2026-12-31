@@ -13,6 +13,8 @@
 
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), bubble = $('bubble'), bubbleText = $('bubble-text'), typeForm = $('type-form'), typeBox = $('type-box');
+  const laterButton = $('later');
+  let later = null;      // { kind, body } a reminder from the friend app that can be put off ten minutes
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const settings = {
     handsfree: !lite && store.get('handsfree') !== '0',   // wake word on unless switched off
@@ -531,6 +533,15 @@
     return true;
   }
   const DRANK = /\b(done|drank|drunk|had (it|some)|finished|cheers|ok(ay)?)\b/i;
+
+  /** "Remind me in 10 minutes" on a reminder's bubble: the friend app shows it again in ten minutes. */
+  function putOffReminder() {
+    if (!later) return;
+    ws.send(JSON.stringify({ type: 'snooze', kind: later.kind }));
+    later = null; act = null; waterAsked = 0;
+    say(pick(['Okay, back in ten minutes.', 'Sure, I\'ll remind you in ten.', 'No problem, ten more minutes.']), 2500);
+    leaveSoon(3000);
+  }
 
   /** A short move on top of everything but being carried or thrown. */
   function play(state, ms) { if (fancy() && present) oneShot = { state, until: performance.now() + ms }; }
@@ -1312,6 +1323,7 @@
     bubbleText.replaceChildren();
     if (youText) { const you = document.createElement('div'); you.className = 'you'; you.textContent = youText; bubbleText.append(you); }
     if (replyText) bubbleText.append(document.createTextNode(replyText));
+    laterButton.hidden = !(later && !youText && replyText === later.body);   // only while that reminder is the message
     bubble.hidden = !(youText || replyText) && typeForm.hidden;
   }
   /** How long a message stays up in silent mode: long enough to read it (about 200 words a minute). */
@@ -1857,6 +1869,7 @@
     if (kitesOn('kiteride') && (how === 'umbrella' || (how === 'rise' && Math.random() < 0.2))) how = 'kiteride';
     arrive(how);
     startAct(m.kind);
+    later = m.snooze && m.body ? { kind: m.kind, body: m.body } : null;
     youText = ''; replyText = m.body; render(); turnDone = true;
     if (m.toast !== false) shell && shell.notify(m.title, m.body);   // (demos skip the Windows notification)
     voiceTurn = settings.handsfree;      // so "snooze that ten minutes" works straight after
@@ -2223,6 +2236,7 @@
   addEventListener('blur', () => { if (grab) release(); });
 
   // ---------------------------------------------------------------- input wiring
+  laterButton.addEventListener('click', (e) => { e.stopPropagation(); putOffReminder(); });
   let clickTimer = 0;
   $('flip').addEventListener('click', () => {
     if (suppressClick) return;

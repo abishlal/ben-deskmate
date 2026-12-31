@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createReminders, inQuietHours, pauseEnd } = require('./reminders.js');
+const { createReminders, inQuietHours, pauseEnd, SNOOZE_MS } = require('./reminders.js');
 const { loadSettings, saveSettings, DEFAULTS } = require('./settings.js');
 
 const MINUTE = 60000;
@@ -81,6 +81,38 @@ test('a pause lasts as long as chosen', () => {
   const now = at(9);
   assert.deepStrictEqual([30, 60, 120, 180].map((m) => pauseEnd(now, m)), [at(9, 30), at(10), at(11), at(12)]);
   assert.deepStrictEqual([0, 45, undefined].map((m) => pauseEnd(now, m)), [0, 0, 0]);
+});
+
+test('remind me in 10 minutes: the same reminder comes back ten minutes later, then keeps its usual time', () => {
+  assert.strictEqual(SNOOZE_MS, 10 * MINUTE);
+  const reminders = createReminders(at(9));
+  assert.deepStrictEqual(run(at(9), at(10)), ['stretch 60']);   // the plain run, for comparison
+  run(at(9), at(10), {}, { reminders });                          // stretch shown at 10:00
+  reminders.snooze('stretch', at(10));
+  // back at 10:10 (water, due at 10:00, waits its ten minutes after that), then both an hour after they were shown
+  assert.deepStrictEqual(run(at(10), at(11, 25), {}, { reminders }), ['stretch 10', 'water 20', 'stretch 70', 'water 80']);
+});
+
+test('remind me in 10 minutes for water, and a drink in between cancels it', () => {
+  const a = createReminders(at(9));
+  run(at(9), at(10, 10), { stretchMinutes: 0 }, { reminders: a });   // water at 10:00
+  a.snooze('water', at(10, 10));
+  assert.deepStrictEqual(run(at(10, 10), at(10, 30), { stretchMinutes: 0 }, { reminders: a }), ['water 10']);
+  const b = createReminders(at(9));
+  run(at(9), at(10, 10), { stretchMinutes: 0 }, { reminders: b });
+  b.snooze('water', at(10, 10));
+  assert.deepStrictEqual(run(at(10, 10), at(10, 30), { stretchMinutes: 0 }, { reminders: b, drink: (now) => now === at(10, 15) }), []);
+});
+
+test('a put-off reminder still waits for quiet hours and for a pause', () => {
+  const r = createReminders(at(21));
+  run(at(21), at(21, 55), { stretchMinutes: 0, waterMinutes: 30 }, { reminders: r });
+  r.snooze('water', at(21, 55));
+  assert.deepStrictEqual(run(at(21, 55), at(22, 20), { stretchMinutes: 0, waterMinutes: 120, quietHours: true, quietStart: '22:00', quietEnd: '08:00' }, { reminders: r }), []);
+  const p = createReminders(at(9));
+  run(at(9), at(10), { stretchMinutes: 0 }, { reminders: p });
+  p.snooze('water', at(10));
+  assert.deepStrictEqual(run(at(10), at(10, 30), { stretchMinutes: 0 }, { reminders: p, held: (now) => now < at(10, 20) }), ['water 20']);
 });
 
 test('settings: saved, read back, and repaired', () => {

@@ -281,6 +281,9 @@ body.lifted #stage { top: 0; height: auto; }
 #bubble.edge-right::after { left: auto; right: 53px; }
 #bubble-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 #bubble-text .you { color: #8a7f74; font-style: italic; }
+#later { display: block; margin-top: 7px; border: 1px solid #d8cfc3; border-radius: 8px; padding: 4px 10px; background: transparent; color: inherit; font: inherit; font-size: .9em; cursor: pointer; }
+#later:hover { border-color: var(--accent); }
+#later[hidden] { display: none; }
 #type-box { width: 250px; border: 1px solid #d8cfc3; border-radius: 8px; padding: 6px 8px; font: inherit; outline: none; }
 #type-box:focus { border-color: var(--accent); }
 

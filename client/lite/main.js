@@ -101,7 +101,8 @@ const canRemind = () => connected && !hidden && !pausedUntil;
 function remind(kind) {
   const text = TEXTS[kind][Math.floor(Math.random() * TEXTS[kind].length)];
   // The page calls a stretch reminder "break". No toast: the bubble only, without a Windows notification.
-  message({ type: 'notify', kind: kind === 'stretch' ? 'break' : kind, title: '', body: text, has_audio: false, toast: false,
+  // snooze: the bubble shows "Remind me in 10 minutes", which comes back as { type: 'snooze' } (see pet:to-app below).
+  message({ type: 'notify', kind: kind === 'stretch' ? 'break' : kind, title: '', body: text, has_audio: false, toast: false, snooze: true,
     ...(kind === 'water' ? { show_ms: GLASS_MS } : {}) });
   reminders.shown(kind, Date.now());
   logLine('reminder:', kind);
@@ -239,7 +240,13 @@ else app.whenReady().then(() => {
     connected = true;
     message({ type: 'hello', voice: true, stay: settings.stay, hidden, animations_off: settings.animationsOff, season: settings.season });
   });
-  ipcMain.on('pet:to-app', (_e, m) => { if (m && m.type === 'drink') reminders.restart('water', Date.now()); });
+  ipcMain.on('pet:to-app', (_e, m) => {
+    if (m && m.type === 'drink') reminders.restart('water', Date.now());
+    if (m && m.type === 'snooze') {   // the page calls the stretch reminder "break"
+      const kind = m.kind === 'break' ? 'stretch' : m.kind;
+      if (kind === 'water' || kind === 'stretch') { reminders.snooze(kind, Date.now()); logLine('reminder put off 10 minutes:', kind); }
+    }
+  });
 
   win = petWindow.open({
     preload: path.join(__dirname, 'preload.js'),

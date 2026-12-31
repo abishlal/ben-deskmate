@@ -1,0 +1,10 @@
+ben-started=2.03
+ben-ready=16.63
+mouse-start=16.96
+greet-start-forced=32.8
+greet-end=36.06
+fitness-start=38.06
+fitness-end=41.39
+smoothie-start=43.6
+smoothie-end=46.71
+done=49.96

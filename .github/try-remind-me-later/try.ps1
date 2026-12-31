@@ -47,26 +47,34 @@ Add-Type -AssemblyName System.Windows.Forms; while ($true) { [System.Windows.For
 '@
 
 (New-Object -ComObject Shell.Application).MinimizeAll()
+# Windows on these machines opens a "System Properties" notice about the paging file: close it, it isn't Ben's.
+Get-Process | Where-Object { $_.MainWindowTitle -eq 'System Properties' } | ForEach-Object { "Closing $($_.ProcessName)'s notice"; $_.CloseMainWindow() | Out-Null }
 Start-Sleep 2
-Start-Process $exe -ArgumentList '--remote-debugging-port=9222'
-Start-Sleep 12
-Shot '1-ben-started'
 
-# A screen recording of the whole flow, from a little before the reminder until after the button is pressed.
+# A screen recording of the whole flow, from Ben's start until after the button is pressed; edited afterwards.
 $ff = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
 $rec = $null
+$events = Join-Path $Out 'events.txt'
 if ($ff) {
-  Start-Sleep 30
   $psi = New-Object System.Diagnostics.ProcessStartInfo $ff
-  $psi.Arguments = "-y -loglevel error -f gdigrab -framerate 15 -draw_mouse 1 -i desktop -t 60 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart `"$(Join-Path $Out 'flow-raw.mp4')`""
+  $psi.Arguments = "-y -loglevel error -f gdigrab -framerate 20 -draw_mouse 1 -i desktop -t 150 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p `"$(Join-Path $Out 'flow-raw.mp4')`""
   $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true
   $rec = [System.Diagnostics.Process]::Start($psi)
+  $recStart = Get-Date
+  Start-Sleep 2
   "Recording the screen"
 } else { "No ffmpeg on this machine: no video" }
+function Mark($what) { if ($rec) { "$what=$([math]::Round(((Get-Date) - $recStart).TotalSeconds, 2))" | Add-Content $events } }
+
+Start-Process $exe -ArgumentList '--remote-debugging-port=9222'
+Mark 'ben-started'
+Start-Sleep 12
+Shot '1-ben-started'
 
 "Waiting for the water reminder"
 $st = $null
 for ($i = 0; $i -lt 60; $i++) { Start-Sleep 3; $st = State; if ($st.laterVisible) { break } }
+Mark 'reminder-seen'
 $st | ConvertTo-Json
 if (-not $st.laterVisible) { Shot '2-no-reminder'; throw 'The reminder bubble with the button did not show' }
 Start-Sleep 3
@@ -76,8 +84,10 @@ Shot '2-reminder-with-button'
 $x = [int]($st.x * $st.scale); $y = [int]($st.y * $st.scale)
 $sb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $sx = $x - 260; $sy = $y + 120
+Mark 'mouse-start'
 for ($k = 0; $k -le 20; $k++) { [Input]::MoveTo([int]($sx + ($x - $sx) * $k / 20), [int]($sy + ($y - $sy) * $k / 20), $sb.Width, $sb.Height); Start-Sleep -Milliseconds 40 }
 Start-Sleep -Milliseconds 700
+Mark 'click'
 [Input]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Input]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep 1
 Shot '3-after-pressing'
@@ -94,7 +104,6 @@ if ($rec) {
   $rec.StandardInput.Write('q'); $rec.StandardInput.Close()
   if (-not $rec.WaitForExit(20000)) { $rec.Kill() }
   & $ff -y -loglevel error -i (Join-Path $Out 'flow-raw.mp4') -vf "fps=15,scale=960:-2" -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p -movflags +faststart (Join-Path $Out 'remind-me-later-flow.mp4')
-  Remove-Item (Join-Path $Out 'flow-raw.mp4') -ErrorAction SilentlyContinue
   Get-Item (Join-Path $Out 'remind-me-later-flow.mp4') | ForEach-Object { "Video: $($_.Length) bytes" }
 }
 State | ConvertTo-Json

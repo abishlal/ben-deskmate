@@ -9,11 +9,16 @@ using System; using System.Runtime.InteropServices;
 public static class Input {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint u, IntPtr p, uint f);
   public static void MoveTo(int x, int y, int w, int h) { mouse_event(0x8001, (uint)(x * 65535 / (w - 1)), (uint)(y * 65535 / (h - 1)), 0, UIntPtr.Zero); }
 }
 '@
 [Input]::SetProcessDPIAware() | Out-Null
 $cdp = Join-Path $PSScriptRoot 'cdp.mjs'
+# Windows animation effects are off on these machines, and Ben keeps still when they are: switch them on, as on a normal PC.
+[Input]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3) | Out-Null   # SPI_SETCLIENTAREAANIMATION
+Set-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' MinAnimate '1'
+Set-ItemProperty 'HKCU:\Control Panel\Desktop' UserPreferencesMask ([byte[]](0x9E,0x3E,0x07,0x80,0x12,0x00,0x00,0x00))
 $sb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 "Screen $($sb.Width)x$($sb.Height)"
 function Shot($name) {
@@ -38,7 +43,10 @@ $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ben\Ben.exe'
 if (-not (Test-Path $exe)) { throw "Ben.exe was not installed at $exe" }
 
 $jiggle = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', @'
-Add-Type -AssemblyName System.Windows.Forms; while ($true) { [System.Windows.Forms.SendKeys]::SendWait('{F15}'); Start-Sleep 15 }
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
+# also closes Windows' "System Properties" notice about the paging file whenever it shows: it isn't Ben's
+while ($true) { $h = [W]::FindWindow($null, 'System Properties'); if ($h -ne [IntPtr]::Zero) { [W]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }; [System.Windows.Forms.SendKeys]::SendWait('{F15}'); Start-Sleep 3 }
 '@
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Get-Process | Where-Object { $_.MainWindowTitle -eq 'System Properties' } | ForEach-Object { $_.CloseMainWindow() | Out-Null }
@@ -68,6 +76,7 @@ function Follow($label, $max) {
 Start-Process $exe -ArgumentList '--remote-debugging-port=9222'
 Mark 'ben-started'
 Start-Sleep 14
+"reduced motion: $(Ev "matchMedia('(prefers-reduced-motion: reduce)').matches")"
 $st = State; $st | ConvertTo-Json -Compress
 Mark 'ben-ready'
 Shot '1-ben-started'
